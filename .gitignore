@@ -1,0 +1,7 @@
+build/
+
+# artefatos gerados do Quartus
+LAB_SO_RISC_V/Integracao/db/
+LAB_SO_RISC_V/Integracao/incremental_db/
+LAB_SO_RISC_V/Integracao/output_files/
+*.bak

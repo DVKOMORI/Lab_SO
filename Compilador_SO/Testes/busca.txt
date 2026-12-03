@@ -1,0 +1,27 @@
+/* Contagem: lê 5 inteiros e um alvo; imprime quantas vezes o alvo aparece (0..5) */
+void main(void) {
+    int v[5];
+    int i;
+    int alvo;
+    int qtd;
+
+    i = 0;
+    while (i < 5) {
+        v[i] = input();
+        i = i + 1;
+    }
+
+    alvo = input();
+    qtd = 0;
+    i = 0;
+
+    while (i < 5) {
+        if (v[i] == alvo) {
+            qtd = qtd + 1;
+        }
+        i = i + 1;
+    }
+
+    output(qtd);
+    return;
+}

@@ -1,0 +1,26 @@
+/* Palíndromo numérico: imprime 1 se o número for palíndromo, 0 se não */
+void main(void) {
+    int n;
+    int original;
+    int digito;
+    int invertido;
+    int resto;
+
+    n = input();
+    original = n;
+    invertido = 0;
+
+    while (n > 0) {
+        resto = n - n / 10 * 10;
+        digito = resto;
+        invertido = invertido * 10 + digito;
+        n = n / 10;
+    }
+
+    if (original == invertido) {
+        output(1);
+    } else {
+        output(0);
+    }
+    return;
+}

@@ -1,0 +1,24 @@
+int BCP[704];
+int processoAtual;
+int soSp;
+int soGp;
+int soFp;
+int soRa;
+int ctxScratch;
+
+void RodaPrograma(int n)
+{
+	processoAtual = n;
+	print(n);
+	CriaProcesso(n, n * 600 + 2048, 600);
+}
+
+void main(void)
+{
+	int n;
+	n = 0;
+	while (n < 10) {
+		RodaPrograma(n);
+		n = n + 1;
+	}
+}

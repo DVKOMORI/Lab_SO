@@ -1,0 +1,26 @@
+/* Fibonacci: imprime o n-ésimo termo (F0=0, F1=1) */
+void main(void) {
+    int n;
+    int i;
+    int a;
+    int b;
+    int t;
+
+    n = input();
+    a = 0;
+    b = 1;
+    i = 0;
+
+    if (n == 0) {
+        output(a);
+    } else {
+        while (i < n) {
+            t = a + b;
+            a = b;
+            b = t;
+            i = i + 1;
+        }
+        output(a);
+    }
+    return;
+}

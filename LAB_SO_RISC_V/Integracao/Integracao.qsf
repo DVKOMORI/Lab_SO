@@ -1,0 +1,159 @@
+# -------------------------------------------------------------------------- #
+#
+# Copyright (C) 2020  Intel Corporation. All rights reserved.
+# Your use of Intel Corporation's design tools, logic functions 
+# and other software and tools, and any partner logic 
+# functions, and any output files from any of the foregoing 
+# (including device programming or simulation files), and any 
+# associated documentation or information are expressly subject 
+# to the terms and conditions of the Intel Program License 
+# Subscription Agreement, the Intel Quartus Prime License Agreement,
+# the Intel FPGA IP License Agreement, or other applicable license
+# agreement, including, without limitation, that your use is for
+# the sole purpose of programming logic devices manufactured by
+# Intel and sold by Intel or its authorized distributors.  Please
+# refer to the applicable agreement for further details, at
+# https://fpgasoftware.intel.com/eula.
+#
+# -------------------------------------------------------------------------- #
+#
+# Quartus Prime
+# Version 20.1.1 Build 720 11/11/2020 SJ Lite Edition
+# Date created = 08:10:25  June 05, 2025
+#
+# -------------------------------------------------------------------------- #
+#
+# Notes:
+#
+# 1) The default values for assignments are stored in the file:
+#		Integracao_assignment_defaults.qdf
+#    If this file doesn't exist, see file:
+#		assignment_defaults.qdf
+#
+# 2) Altera recommends that you do not modify this file. This
+#    file is updated automatically by the Quartus Prime software
+#    and any changes you make may be lost or overwritten.
+#
+# -------------------------------------------------------------------------- #
+
+
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE115F29C7
+set_global_assignment -name TOP_LEVEL_ENTITY Integracao
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION 20.1.1
+set_global_assignment -name PROJECT_CREATION_TIME_DATE "08:10:25  JUNE 05, 2025"
+set_global_assignment -name LAST_QUARTUS_VERSION "20.1.1 Lite Edition"
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
+set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 1
+set_global_assignment -name NOMINAL_CORE_SUPPLY_VOLTAGE 1.2V
+set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
+set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
+set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
+set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
+set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
+set_global_assignment -name ENABLE_OCT_DONE OFF
+set_global_assignment -name USE_CONFIGURATION_DEVICE OFF
+set_global_assignment -name CRC_ERROR_OPEN_DRAIN OFF
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS INPUT TRI-STATED"
+set_global_assignment -name OUTPUT_IO_TIMING_NEAR_END_VMEAS "HALF VCCIO" -rise
+set_global_assignment -name OUTPUT_IO_TIMING_NEAR_END_VMEAS "HALF VCCIO" -fall
+set_global_assignment -name OUTPUT_IO_TIMING_FAR_END_VMEAS "HALF SIGNAL SWING" -rise
+set_global_assignment -name OUTPUT_IO_TIMING_FAR_END_VMEAS "HALF SIGNAL SWING" -fall
+set_location_assignment PIN_G19 -to LEDR
+set_location_assignment PIN_G18 -to unidade[0]
+set_location_assignment PIN_F22 -to unidade[1]
+set_location_assignment PIN_E17 -to unidade[2]
+set_location_assignment PIN_L26 -to unidade[3]
+set_location_assignment PIN_L25 -to unidade[4]
+set_location_assignment PIN_J22 -to unidade[5]
+set_location_assignment PIN_H22 -to unidade[6]
+set_location_assignment PIN_M24 -to dezena[0]
+set_location_assignment PIN_Y22 -to dezena[1]
+set_location_assignment PIN_W21 -to dezena[2]
+set_location_assignment PIN_W22 -to dezena[3]
+set_location_assignment PIN_W25 -to dezena[4]
+set_location_assignment PIN_U23 -to dezena[5]
+set_location_assignment PIN_U24 -to dezena[6]
+set_location_assignment PIN_AA25 -to centena[0]
+set_location_assignment PIN_AA26 -to centena[1]
+set_location_assignment PIN_Y25 -to centena[2]
+set_location_assignment PIN_W26 -to centena[3]
+set_location_assignment PIN_Y26 -to centena[4]
+set_location_assignment PIN_W27 -to centena[5]
+set_location_assignment PIN_W28 -to centena[6]
+set_location_assignment PIN_V21 -to milhar[0]
+set_location_assignment PIN_U21 -to milhar[1]
+set_location_assignment PIN_AB20 -to milhar[2]
+set_location_assignment PIN_AA21 -to milhar[3]
+set_location_assignment PIN_AD24 -to milhar[4]
+set_location_assignment PIN_AF23 -to milhar[5]
+set_location_assignment PIN_Y19 -to milhar[6]
+set_location_assignment PIN_AG25 -to reset
+set_global_assignment -name FITTER_EFFORT "FAST FIT"
+set_global_assignment -name OPTIMIZE_TIMING OFF
+set_location_assignment PIN_Y2 -to CLK
+set_location_assignment PIN_AD15 -to entrada[3]
+set_location_assignment PIN_AE16 -to entrada[2]
+set_location_assignment PIN_AD21 -to entrada[1]
+set_location_assignment PIN_Y16 -to entrada[0]
+set_location_assignment PIN_AB22 -to botao
+set_location_assignment PIN_AB19 -to dez_milhar[0]
+set_location_assignment PIN_AA19 -to dez_milhar[1]
+set_location_assignment PIN_AG21 -to dez_milhar[2]
+set_location_assignment PIN_AH21 -to dez_milhar[3]
+set_location_assignment PIN_AE19 -to dez_milhar[4]
+set_location_assignment PIN_AF19 -to dez_milhar[5]
+set_location_assignment PIN_AE18 -to dez_milhar[6]
+set_location_assignment PIN_AD18 -to cent_milhar[0]
+set_location_assignment PIN_AC18 -to cent_milhar[1]
+set_location_assignment PIN_AB18 -to cent_milhar[2]
+set_location_assignment PIN_AH19 -to cent_milhar[3]
+set_location_assignment PIN_AG19 -to cent_milhar[4]
+set_location_assignment PIN_AF18 -to cent_milhar[5]
+set_location_assignment PIN_AH18 -to cent_milhar[6]
+set_location_assignment PIN_E21 -to LED_DO_BOTAO
+set_location_assignment PIN_AD19 -to entrada[7]
+set_location_assignment PIN_AF16 -to entrada[6]
+set_location_assignment PIN_AC19 -to entrada[5]
+set_location_assignment PIN_AE15 -to entrada[4]
+set_location_assignment PIN_AF24 -to entrada[9]
+set_location_assignment PIN_AF15 -to entrada[8]
+set_global_assignment -name VERILOG_FILE ../Botao/Botao.v
+set_global_assignment -name VERILOG_FILE ../Divisor/Divisor.v
+set_global_assignment -name VERILOG_FILE ../Mem_dados/Memoria_Dados.v
+set_global_assignment -name VERILOG_FILE ../Output/Output.v
+set_global_assignment -name VERILOG_FILE ../MUX_Banco/MUX_Banco.v
+set_global_assignment -name VERILOG_FILE ../Somador/Somador.v
+set_global_assignment -name VERILOG_FILE ../Program_Counter/PC.v
+set_global_assignment -name VERILOG_FILE ../MUXbranch/MUXbranch.v
+set_global_assignment -name VERILOG_FILE ../Extensor/Extensor.v
+set_global_assignment -name VERILOG_FILE ../Memoria_Instrucao/Memoria_Instrucao.v
+set_global_assignment -name VERILOG_FILE ../Fatiador/Fatiador.v
+set_global_assignment -name VERILOG_FILE ../MUX/MUX.v
+set_global_assignment -name VERILOG_FILE ../ULA/ULA.v
+set_global_assignment -name VERILOG_FILE ../Banco/Banco.v
+set_global_assignment -name VERILOG_FILE Integracao.v
+set_global_assignment -name VECTOR_WAVEFORM_FILE Waveform.vwf
+set_global_assignment -name VERILOG_FILE "../Unidade de Controle/Unidade_de_Controle.v"
+set_global_assignment -name VERILOG_FILE ../Display/Display.v
+set_global_assignment -name VERILOG_FILE ../HD/HD.v
+set_global_assignment -name VERILOG_FILE ../Controle_HD/Controle_HD.v
+set_location_assignment PIN_Y17 -to Sinal_HD
+set_location_assignment PIN_L5 -to LCD_ON
+set_location_assignment PIN_L6 -to LCD_BLON
+set_location_assignment PIN_M1 -to LCD_RW
+set_location_assignment PIN_L4 -to LCD_EN
+set_location_assignment PIN_M2 -to LCD_RS
+set_location_assignment PIN_L3 -to LCD_DATA[0]
+set_location_assignment PIN_L1 -to LCD_DATA[1]
+set_location_assignment PIN_L2 -to LCD_DATA[2]
+set_location_assignment PIN_K7 -to LCD_DATA[3]
+set_location_assignment PIN_K1 -to LCD_DATA[4]
+set_location_assignment PIN_K2 -to LCD_DATA[5]
+set_location_assignment PIN_M3 -to LCD_DATA[6]
+set_location_assignment PIN_M5 -to LCD_DATA[7]
+set_global_assignment -name VERILOG_FILE ../Gerador_Quantum/Gerador_Quantum.v
+set_global_assignment -name VERILOG_FILE ../LCD/LCD.v
+set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top

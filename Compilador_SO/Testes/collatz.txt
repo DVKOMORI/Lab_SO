@@ -1,0 +1,16 @@
+void main(){
+    int n;
+    int teste;
+    n = input();
+    while(n != 1){
+        teste = n;
+        teste = teste/2;
+        teste = teste*2;
+        if(teste == n){
+            n = n/2;
+        } else {
+            n = 3*n + 1;
+        }
+        output(n);
+    }
+}

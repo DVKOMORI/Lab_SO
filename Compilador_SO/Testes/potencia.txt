@@ -1,0 +1,15 @@
+void main(){
+	int x;
+	int y;
+	int n;
+	int i;
+	y = input();
+	n = input();
+	x = 1;
+	i = 0;
+	while (i < n){
+		i = i + 1;
+		x = x * y;
+		output(x);
+	}
+}

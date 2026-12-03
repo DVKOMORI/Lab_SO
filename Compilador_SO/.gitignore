@@ -1,0 +1,18 @@
+# build
+build/
+
+# agentes de IA
+.agents
+.codex
+.cursor
+
+# resultados
+Testes_Resultados/
+
+# arquivos gerados
+*.o
+analisador
+lex.yy.c
+
+#RISCV
+RISC_V_CURSOR/

@@ -1,0 +1,26 @@
+/* Soma de PA: lê a1, razão r e n termos; imprime a soma */
+void main(void) {
+    int a;
+    int r;
+    int n;
+    int i;
+    int termo;
+    int soma;
+
+    a = input();
+    r = input();
+    n = input();
+
+    termo = a;
+    soma = 0;
+    i = 0;
+
+    while (i < n) {
+        soma = soma + termo;
+        termo = termo + r;
+        i = i + 1;
+    }
+
+    output(soma);
+    return;
+}
