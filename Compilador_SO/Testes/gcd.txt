@@ -10,8 +10,10 @@ int gcd (int u, int v)
 }
 
 void main( 	void)
-{	int x; int y;
+{	int x; int y; int r;
 	x = input(); y = input();
-	output(gcd(x,y));
+	r = gcd(x,y);
+	print(24);
+	output(r);
 }
 	

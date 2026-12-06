@@ -7,6 +7,9 @@ int fact (int n){
 
 void main (void) {
     int n;
+    int r;
     n = input();
-    output(fact(n));
+    r = fact(n);
+    print(22);
+    output(r);
 }

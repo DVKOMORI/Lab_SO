@@ -60,6 +60,10 @@ static const OpcodeInfo opcode_table[] = {
     {"J",    InstrFormatB, 0b010110},
     {"JAL",  InstrFormatJ, 0b100001},
     {"JALR", InstrFormatJ, 0b100010},
+    {"RPC",  InstrFormatJ, 0b100011},
+    {"WPC",  InstrFormatJ, 0b100100},
+    {"RJC",  InstrFormatJ, 0b100101},
+    {"MODO", InstrFormatJ, 0b100110},
     {"IN",   InstrFormatJ, 0b111110},
     {"OUT",  InstrFormatJ, 0b111101},
     {"PRINT", InstrFormatJ, 0b111100},
@@ -335,7 +339,7 @@ static int encode_instruction(char tokens[MAX_TOKENS][64], int token_count,
     }
 
     if (strcmp(tokens[0], "OUT") == 0 || strcmp(tokens[0], "PRINT") == 0) {
-        /* Valor em RT[23:18]. PRINT usa os 4 bits de baixo como numero da frase. */
+        /* Valor em RT[23:18]. PRINT usa os 5 bits de baixo como numero da frase. */
         unsigned int src = token_count >= 2 ? parse_register(tokens[1]) : 0;
         words[0] = encode_out_fpga(src, info->opcode);
         return 1;
@@ -366,6 +370,32 @@ static int encode_instruction(char tokens[MAX_TOKENS][64], int token_count,
         /* PC <- RS. O hardware grava PC+1 em ra, lendo RS antes dessa escrita. */
         unsigned int rs = token_count >= 2 ? parse_register(tokens[1]) : 63;
         words[0] = encode_jalr_fpga(63, rs, info->opcode);
+        return 1;
+    }
+
+    if (strcmp(tokens[0], "RPC") == 0) {
+        /* RD[11:6] recebe pc_salvo. */
+        unsigned int rd = token_count >= 2 ? parse_register(tokens[1]) : 0;
+        words[0] = ((rd & 0x3Fu) << 6) | (info->opcode & 0x3Fu);
+        return 1;
+    }
+
+    if (strcmp(tokens[0], "WPC") == 0) {
+        /* RS[17:12] é copiado para pc_salvo. */
+        unsigned int rs = token_count >= 2 ? parse_register(tokens[1]) : 0;
+        words[0] = ((rs & 0x3Fu) << 12) | (info->opcode & 0x3Fu);
+        return 1;
+    }
+
+    if (strcmp(tokens[0], "MODO") == 0) {
+        /* RS[17:12]. O hardware usa o bit 0 como quantum_ligado. */
+        unsigned int rs = token_count >= 2 ? parse_register(tokens[1]) : 0;
+        words[0] = ((rs & 0x3Fu) << 12) | (info->opcode & 0x3Fu);
+        return 1;
+    }
+
+    if (strcmp(tokens[0], "RJC") == 0) {
+        words[0] = info->opcode & 0x3Fu;
         return 1;
     }
 

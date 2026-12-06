@@ -10,6 +10,7 @@ void main(){
 	while (i < n){
 		i = i + 1;
 		x = x * y;
+		print(26);
 		output(x);
 	}
 }

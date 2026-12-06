@@ -93,7 +93,7 @@ def gerar(raiz, destino):
         "module HD (",
         "    input clk,",
         "    input [11:0] addr,             ",
-        "    output reg [31:0] instrucao    // Instrução lida do HD para a memória",
+        "    output wire [31:0] instrucao    // Instrução lida do HD para a memória",
         ");",
         f"\t reg [31:0] Dados [0:{HD_WORDS - 1}];",
         "",
@@ -123,9 +123,9 @@ def gerar(raiz, destino):
         [
             "\t end",
             "\t ",
-            "    always @(posedge clk) begin",
-            "        instrucao <= Dados[addr];",
-            "    end",
+            "    // Leitura no mesmo ciclo do endereco. Um registrador aqui",
+            "    // gravava a instrucao seguinte e deslocava o programa.",
+            "    assign instrucao = Dados[addr] | {32{clk & 1'b0}};",
             "endmodule",
             "",
         ]

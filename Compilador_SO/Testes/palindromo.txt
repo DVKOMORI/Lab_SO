@@ -18,8 +18,10 @@ void main(void) {
     }
 
     if (original == invertido) {
+        print(25);
         output(1);
     } else {
+        print(25);
         output(0);
     }
     return;

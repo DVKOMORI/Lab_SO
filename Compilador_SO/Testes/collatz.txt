@@ -11,6 +11,7 @@ void main(){
         } else {
             n = 3*n + 1;
         }
+        print(21);
         output(n);
     }
 }

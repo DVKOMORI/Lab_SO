@@ -68,6 +68,39 @@ static void semantic_error(const char *format, ...) {
     semantic_errors++;
 }
 
+/* Rotinas que o C- não consegue escrever: trocam o banco ou o PC. */
+static void insere_rotina_so(const char *nome, int params) {
+    Item *item = (Item *)calloc(1, sizeof(Item));
+    if (item == NULL) {
+        fprintf(stderr, "Erro de memória ao inserir função predefinida.\n");
+        exit(EXIT_FAILURE);
+    }
+    item->lexema = strdup(nome);
+    item->escopo = strdup("global");
+    item->tipo = TypeVoid;
+    item->kind = FunK;
+    item->declaracao_linha = 0;
+    item->memloc = 0;
+    item->tamanho_vet = 0;
+    item->paramCount = params;
+    item->linhas = NULL;
+    if (params > 0) {
+        item->paramTypes = (ExpType *)malloc(sizeof(ExpType));
+        item->paramKinds = (DeclKind *)malloc(sizeof(DeclKind));
+        if (item->paramTypes == NULL || item->paramKinds == NULL) {
+            fprintf(stderr, "Erro de memória ao inserir função predefinida.\n");
+            exit(EXIT_FAILURE);
+        }
+        item->paramTypes[0] = TypeInt;
+        item->paramKinds[0] = VarK;
+    }
+    unsigned long idx = longhash((char *)nome);
+    item->next = tabela[idx];
+    if (tabela[idx] != NULL)
+        tabela[idx]->prev = item;
+    tabela[idx] = item;
+}
+
 static void inicializa_tabela_predefinida(void) {
     Item *input_item = (Item *)calloc(1, sizeof(Item));
     if (input_item == NULL) {
@@ -234,6 +267,11 @@ static void inicializa_tabela_predefinida(void) {
     if (tabela[idx_ler] != NULL)
         tabela[idx_ler]->prev = ler_item;
     tabela[idx_ler] = ler_item;
+
+    insere_rotina_so("Dispara", 1);
+    insere_rotina_so("Retoma", 1);
+    insere_rotina_so("Parar", 0);
+    insere_rotina_so("DefineModo", 1);
 }
 
 void analise_semantica(ASTnode *tree) {

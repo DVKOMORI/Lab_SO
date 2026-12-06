@@ -1,24 +1,81 @@
+/* Dispara carrega o programa em 823 e entra nele.
+   Retoma recarrega o código, restaura o banco e volta com RJC.
+   Parar é o HLT de quando nenhum processo resta.
+   DefineModo liga ou desliga o quantum.
+   A preempção entra em Continua. O fim do programa entra em Encerra.
+   Proximo avança a fila. Escalonar dá a vez ao próximo que ainda não terminou. */
+
 int BCP[704];
 int processoAtual;
-int soSp;
-int soGp;
-int soFp;
-int soRa;
 int ctxScratch;
+int terminou[10];
+int iniciado[10];
+int pcInterrompido;
 
-void RodaPrograma(int n)
-{
+void Despacha(int n) {
 	processoAtual = n;
 	print(n);
-	CriaProcesso(n, n * 600 + 2048, 600);
+	if (iniciado[n] == 0) {
+		iniciado[n] = 1;
+		Dispara(n);
+	} else {
+		Retoma(n);
+	}
 }
 
-void main(void)
-{
+int Proximo(int atual) {
 	int n;
+	n = atual + 1;
+	if (n >= 10)
+		n = 0;
+	return n;
+}
+
+void Escalonar(int inicio) {
+	int n;
+	int voltas;
+
+	n = inicio;
+	voltas = 0;
+	while (voltas < 10) {
+		if (terminou[n] == 0)
+			Despacha(n);
+		n = Proximo(n);
+		voltas = voltas + 1;
+	}
+	Parar();
+}
+
+/* Entrada da preempção, com o banco já gravado no BCP. */
+void Continua(void) {
+	int n;
+	n = Proximo(processoAtual);
+	Escalonar(n);
+}
+
+/* Entrada do JALR com que o programa volta ao sistema operacional. */
+void Encerra(void){
+	terminou[processoAtual] = 1;
+	Continua();
+}
+
+void main(void) {
+	int n;
+	int modo;
+	print(30);
+	modo = input();
+	while (modo > 1) {
+		print(30);
+		modo = input();
+	}
+	if (modo != 1)
+		modo = 0;
+	DefineModo(modo);
 	n = 0;
 	while (n < 10) {
-		RodaPrograma(n);
+		terminou[n] = 0;
+		iniciado[n] = 0;
 		n = n + 1;
 	}
+	Escalonar(0);
 }

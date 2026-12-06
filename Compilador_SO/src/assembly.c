@@ -23,6 +23,14 @@
 #define OS_SO_FP 707
 #define OS_SO_RA 708
 #define OS_CTX_SCRATCH 709
+#define OS_TERMINOU 710
+#define OS_INICIADO 720
+#define OS_PC_PARK 730
+#define N_PROCESSOS 10
+#define T56_INDEX 61
+#define ENDERECO_TRATADOR 16
+#define LCD_ENTRADA 10
+#define LCD_SAIDA 20
 #define INST_RAM_LIMIT 1023
 #define PROG_SLOT 200
 #define INICIO_PROGRAMA (INST_RAM_LIMIT - PROG_SLOT)
@@ -63,6 +71,7 @@ static FunctionInfo *functions_head = NULL;
 static FunctionInfo *current_function = NULL;
 static int processo_tamanho = PROCESSO_DADOS;
 static int lerreg_seq = 0;
+static int gerando_so = 0;
 /* stack_base removed (not used) */
 
 /* In-memory assembly buffer */
@@ -789,10 +798,130 @@ static void emit_cria_processo(const char *programa, const char *base, const cha
     emit_trampolim_contexto();
 }
 
+static void emit_lw_banco(int indice, const char *base) {
+    char reg[8];
+    strncpy(reg, nome_registrador(indice), sizeof(reg) - 1);
+    reg[sizeof(reg) - 1] = '\0';
+    add_asm_line("    LW %s, %d(%s)\n", reg, indice, base);
+}
+
+/* Grava r1..r63 e a palavra 0. t0 original está em ctxScratch; o PC está em pcInterrompido. */
+static void emit_salva_banco(void) {
+    int proc = endereco_global("processoAtual", OS_PROC_ATUAL);
+    int scratch = endereco_global("ctxScratch", OS_CTX_SCRATCH);
+    int pcpark = endereco_global("pcInterrompido", OS_PC_PARK);
+    int indice;
+
+    emit_lw_abs("t0", proc);
+    add_asm_line("    MULI %s, %s, %d\n", "t0", "t0", N_REGS);
+    for (indice = 1; indice < N_REGS; indice++) {
+        if (indice == T0_INDEX)
+            continue;
+        emit_sw_banco(indice, "t0");
+    }
+    emit_lw_abs(SCRATCH1_REG, pcpark);
+    add_asm_line("    SW %s, 0(%s)    # PC\n", SCRATCH1_REG, "t0");
+    emit_lw_abs(SCRATCH1_REG, scratch);
+    add_asm_line("    SW %s, %d(%s)    # t0 original\n", SCRATCH1_REG, T0_INDEX, "t0");
+}
+
+/* gp, sp e fp do sistema operacional. A pilha do C- recomeça daqui. */
+static void emit_reinicia_so(const char *destino) {
+    add_asm_line("    ADDI %s, %s, 0\n", GP_REG, ZERO_REG);
+    add_asm_line("    ADDI %s, %s, %d\n", SP_REG, ZERO_REG, STACK_INITIAL);
+    add_asm_line("    ADD %s, %s, %s\n", FP_REG, ZERO_REG, ZERO_REG);
+    add_asm_line("    J %s\n", destino);
+}
+
+/* A preempção cai na instrução 16. O rodízio em si é a função Continua. */
+static void emit_runtime_so(void) {
+    int scratch = endereco_global("ctxScratch", OS_CTX_SCRATCH);
+    int pcpark = endereco_global("pcInterrompido", OS_PC_PARK);
+    int indice;
+    int padding = ENDERECO_TRATADOR - 5;
+
+    for (indice = 0; indice < padding; indice++)
+        add_asm_line("    NOP\n");
+
+    add_asm_line("preempcao:\n");
+    emit_sw_abs("t0", scratch);
+    add_asm_line("    RPC %s\n", "t0");
+    emit_sw_abs("t0", pcpark);
+    add_asm_line("    J salva_contexto\n");
+
+    add_asm_line("salva_contexto:\n");
+    emit_salva_banco();
+    emit_reinicia_so("Continua");
+}
+
+/* Primeira entrada do programa. processoAtual já foi gravado por Despacha. */
+static void emit_dispara(void) {
+    int proc = endereco_global("processoAtual", OS_PROC_ATUAL);
+    int scratch = endereco_global("ctxScratch", OS_CTX_SCRATCH);
+    int pcpark = endereco_global("pcInterrompido", OS_PC_PARK);
+
+    emit_lw_abs(SCRATCH1_REG, proc);
+    add_asm_line("    HDLOAD %s\n", SCRATCH1_REG);
+    add_asm_line("    NOP\n");
+    emit_lw_abs("t0", proc);
+    add_asm_line("    ADDI %s, %s, %d\n", SCRATCH1_REG, ZERO_REG, PROCESSO_DADOS);
+    add_asm_line("    MUL %s, %s, %s\n", "t0", "t0", SCRATCH1_REG);
+    add_asm_line("    ADDI %s, %s, %d\n", SCRATCH1_REG, ZERO_REG, OS_DATA_LIMIT);
+    add_asm_line("    ADD %s, %s, %s\n", "t0", "t0", SCRATCH1_REG);
+    add_asm_line("    ADD %s, %s, %s\n", GP_REG, "t0", ZERO_REG);
+    add_asm_line("    ADDI %s, %s, %d\n", SP_REG, GP_REG, PROCESSO_DADOS);
+    add_asm_line("    ADD %s, %s, %s\n", FP_REG, ZERO_REG, ZERO_REG);
+    add_asm_line("    ADDI %s, %s, %d\n", "t0", ZERO_REG, INICIO_PROGRAMA);
+    add_asm_line("    JALR %s\n", "t0");
+
+    add_asm_line("retorno_processo:\n");
+    emit_sw_abs("t0", scratch);
+    emit_sw_abs(RA_REG, pcpark);
+    add_asm_line("    J salva_fim\n");
+    add_asm_line("salva_fim:\n");
+    emit_salva_banco();
+    emit_reinicia_so("Encerra");
+}
+
+/* Retomada. HDLOAD usa t56, então a restauração do banco vem depois. */
+static void emit_retoma(void) {
+    int proc = endereco_global("processoAtual", OS_PROC_ATUAL);
+    int indice;
+
+    emit_lw_abs(SCRATCH1_REG, proc);
+    add_asm_line("    HDLOAD %s\n", SCRATCH1_REG);
+    add_asm_line("    NOP\n");
+    emit_lw_abs("t0", proc);
+    add_asm_line("    MULI %s, %s, %d\n", "t0", "t0", N_REGS);
+    add_asm_line("    LW %s, 0(%s)\n", SCRATCH1_REG, "t0");
+    add_asm_line("    WPC %s\n", SCRATCH1_REG);
+    for (indice = 1; indice < N_REGS; indice++) {
+        if (indice == T0_INDEX || indice == T56_INDEX)
+            continue;
+        emit_lw_banco(indice, "t0");
+    }
+    emit_lw_banco(T56_INDEX, "t0");
+    emit_lw_banco(T0_INDEX, "t0");
+    add_asm_line("    RJC\n");
+}
+
+static void emit_aviso_io(int acrescimo) {
+    if (gerando_so)
+        return;
+    add_asm_line("    SUBI %s, %s, 1\n", SP_REG, SP_REG);
+    add_asm_line("    SW %s, 0(%s)\n", SCRATCH1_REG, SP_REG);
+    add_asm_line("    LW %s, %d(%s)\n", SCRATCH1_REG, OS_PROC_ATUAL, ZERO_REG);
+    add_asm_line("    ADDI %s, %s, %d\n", SCRATCH1_REG, SCRATCH1_REG, acrescimo);
+    add_asm_line("    PRINT %s\n", SCRATCH1_REG);
+    add_asm_line("    LW %s, 0(%s)\n", SCRATCH1_REG, SP_REG);
+    add_asm_line("    ADDI %s, %s, 1\n", SP_REG, SP_REG);
+}
+
 static void emit_call(FunctionInfo *func, const char *result, char **params, int param_count, const char *scope) {
     if (!func)
         return;
     if (strcmp(func->name, "input") == 0) {
+        emit_aviso_io(LCD_ENTRADA);
         add_asm_line("    IN %s\n", RET_REG);
         if (result) {
             const char *dest_reg = get_temp_register(result);
@@ -895,6 +1024,7 @@ static void emit_top_level_quads(void) {
         if (strcmp(q->op, "CHAMADA") == 0) {
             /* Check for built-in functions first */
             if (strcmp(q->arg1, "input") == 0) {
+                emit_aviso_io(LCD_ENTRADA);
                 add_asm_line("    IN %s\n", RET_REG);
                 if (q->res) {
                     const char *dest_reg = get_temp_register(q->res);
@@ -929,6 +1059,18 @@ static void emit_top_level_quads(void) {
                 emit_cria_processo(pending_count > 0 ? pending_params[0] : NULL,
                                    pending_count > 1 ? pending_params[1] : NULL,
                                    current_scope);
+            } else if (strcmp(q->arg1, "Dispara") == 0) {
+                emit_dispara();
+            } else if (strcmp(q->arg1, "Retoma") == 0) {
+                emit_retoma();
+            } else if (strcmp(q->arg1, "Parar") == 0) {
+                add_asm_line("    HLT\n");
+            } else if (strcmp(q->arg1, "DefineModo") == 0) {
+                if (pending_count > 0)
+                    resolve_value(pending_params[0], RET_REG, current_scope);
+                else
+                    add_asm_line("    ADD %s, %s, %s\n", RET_REG, ZERO_REG, ZERO_REG);
+                add_asm_line("    MODO %s\n", RET_REG);
             } else if (strcmp(q->arg1, "LerRegistrador") == 0) {
                 emit_ler_registrador(pending_count > 0 ? pending_params[0] : NULL, i, current_scope);
                 if (q->res) {
@@ -1010,6 +1152,7 @@ void gerar_assembly(const char *arquivo_saida) {
     }
     if (!temp_regs_initialized)
         get_temp_register("$t0");
+    gerando_so = arquivo_saida && strcmp(arquivo_saida, "_sistema_operacional") == 0;
     build_function_table();
     char asm_path[512];
     caminho_saida_programa(asm_path, sizeof(asm_path), arquivo_saida, ".asm");
@@ -1030,6 +1173,8 @@ void gerar_assembly(const char *arquivo_saida) {
     }
     if (find_function("main") != NULL)
         add_asm_line("    J main\n\n");
+    if (arquivo_saida && strcmp(arquivo_saida, "_sistema_operacional") == 0)
+        emit_runtime_so();
     emit_top_level_quads();
     add_asm_line("__program_end:\n");
     if (arquivo_saida && strcmp(arquivo_saida, "_sistema_operacional") == 0)
