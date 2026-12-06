@@ -1,4 +1,4 @@
-	module Integracao(
+		module Integracao(
     input  wire        CLK,
     input  wire        reset,
     input  wire [9:0]  entrada,
@@ -72,6 +72,16 @@
     wire        Sinal_input;
 	 wire  		 JALR;
 	 wire        Print_LCD;
+	 // [PREEMPCAO]
+	 wire        Grava_pc;
+	 wire        RJC;
+	 wire        Grava_modo;
+	 wire        preempta;
+	 wire        Sinal_quantum;
+	 wire        desvia_quantum;
+	 localparam [31:0] ENDERECO_TRATADOR = 32'd16;
+	 reg [31:0]  pc_salvo;
+	 reg         quantum_ligado;
 	 
 
     // saída BCD interna (10 dígitos de 4 bits)
@@ -102,7 +112,10 @@
         .Print          (Print),
         .Sinal_input    (Sinal_input),
 		  .Sinal_HD			(Sinal_HD),
-		  .Print_LCD      (Print_LCD)
+		  .Print_LCD      (Print_LCD),
+		  .Grava_pc       (Grava_pc),
+		  .RJC            (RJC),
+		  .Grava_modo     (Grava_modo)
     );
 
     // PC / salto
@@ -112,7 +125,54 @@
     MUX desvio_branch(.A(prox), .B(salto), .S((Branch & Zero)), .out(jump_condicional));
     MUX desvio_incondicional(.A(jump_condicional), .B(salto), .S(Jump), .out(jump_incondicional));
 	 MUX desvio_registrador(.A(jump_incondicional), .B(RS1), .S(JALR), .out(endereco));
-    PC pc_inst(.CLK(clock), .HLT(HLT), .reset(reset), .carregando(carregando), .ocupado_lcd(ocupado_lcd), .freeze(freeze), .endereco(endereco), .pc(addr));
+
+	 // [PREEMPCAO] O quantum só conta instrução de usuário, fora de espera e de carga.
+	 // quantum_ligado vem do menu: 0 deixa o programa correr até o fim.
+	 assign Sinal_quantum = quantum_ligado
+	     && (addr >= 32'd823) && (addr < 32'd1024)
+	     && !HLT && !freeze && !carregando && !ocupado_lcd && !Sinal_input;
+	 // O destino também precisa continuar no programa. O JALR de volta ao SO não é roubado.
+	 assign desvia_quantum = preempta && (endereco >= 32'd823) && (endereco < 32'd1024);
+
+	 // [PREEMPCAO] pc_salvo não é registrador do banco. WPC e o quantum escrevem na descida do clock.
+	 always @(negedge clock or posedge reset) begin
+	     if (reset)
+	         pc_salvo <= 32'b0;
+	     else if (Grava_pc)
+	         pc_salvo <= RS1;
+	     else if (desvia_quantum && !HLT && !freeze && !carregando && !ocupado_lcd)
+	         pc_salvo <= endereco;
+	 end
+
+	 // [PREEMPCAO] O menu grava o bit 0 do registrador. Reset deixa a preempção desligada.
+	 always @(negedge clock or posedge reset) begin
+	     if (reset)
+	         quantum_ligado <= 1'b0;
+	     else if (Grava_modo)
+	         quantum_ligado <= RS1[0];
+	 end
+
+	 Gerador_Quantum quantum_inst(
+	     .clk(clock),
+	     .reset(reset),
+	     .Sinal_quantum(Sinal_quantum),
+	     .preempta(preempta)
+	 );
+
+    PC pc_inst(
+	     .CLK(clock),
+	     .HLT(HLT),
+	     .reset(reset),
+	     .carregando(carregando),
+	     .ocupado_lcd(ocupado_lcd),
+	     .freeze(freeze),
+	     .RJC(RJC),
+	     .desvia_quantum(desvia_quantum),
+	     .pc_salvo(pc_salvo),
+	     .tratador(ENDERECO_TRATADOR),
+	     .endereco(endereco),
+	     .pc(addr)
+	 );
 
     // Memória de instrução / fatiador / extensor
     Memoria_Instrucao mem_inst(.data(instrucao_HD),
@@ -121,6 +181,7 @@
 	.carregando(carregando),
 	.read_clock(clock),
 	.write_clock(clock),
+	.reset(reset),
 	.q(instruction));
 	 
 	 
@@ -143,7 +204,7 @@
     Memoria_Dados dados_inst(.data(RS2), .read_addr(Result_ula), .write_addr(Result_ula), .we(we), .write_clock(clock), .read_clock(CLK), .q(saida_mem));
 
     // Resultado final
-    MUXbranch dado_escrito_inst(.A(saida_mem), .B(Result_ula), .C(pc_instrucao + 1), .S(S_dado), .out(result_final));
+    MUXbranch dado_escrito_inst(.A(saida_mem), .B(Result_ula), .C(pc_instrucao + 1), .D(pc_salvo), .S(S_dado), .out(result_final));
 
     // MUX para display / saidinha
     MUX saidinha_mux_inst(.A(result_final), .B(cabo), .S(Sinal_input), .out(saidinha));
@@ -178,26 +239,16 @@
 	 /* MUDANÇAS DE LAB-SO*/
 	 
 	 // HD
-	 Controle_HD controlador_HD(.clk(clock), .reset(reset), .Sinal_HD(Sinal_HD), 
+	 Controle_HD controlador_HD(.clk(clock), .reset(reset), .Sinal_HD(Sinal_HD), //ALTERADO para não pular 
 	 .numero_programa(RS1[3:0]), .carregando(carregando), .addr_HD(addr_HD), .addr_RAM(addr_RAM));
 	 
 	 HD hard_disk (.clk(clock), .addr(addr_HD), .instrucao(instrucao_HD));
 
 	 // LCD
 	 
-	 LCD lcd (
-    .clk(CLK),
-    .reset(reset),
-    .print(Print_LCD),
-    .n(RS2[3:0]),
-    .ocupado(ocupado_lcd),
-    .LCD_ON(LCD_ON),
-    .LCD_BLON(LCD_BLON),
-    .LCD_RW(LCD_RW),
-    .LCD_EN(LCD_EN),
-    .LCD_RS(LCD_RS),
-    .LCD_DATA(LCD_DATA)
-	);
+	 // n usa 6 bits: 0..9 estreia, 10..19 entrada, 20..29 saida, 30 menu, 32..35 BIOS.
+	 LCD lcd (.clk(CLK), .reset(reset), .print(Print_LCD), .n(RS2[5:0]), .ocupado(ocupado_lcd), .LCD_ON(LCD_ON), .LCD_BLON(LCD_BLON),
+    .LCD_RW(LCD_RW),.LCD_EN(LCD_EN), .LCD_RS(LCD_RS), .LCD_DATA(LCD_DATA));
 	 
     // Exposições top-level
     assign LEDR = Sinal_input;

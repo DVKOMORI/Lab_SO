@@ -4,17 +4,25 @@
 // e a escreve nas duas linhas. n e copiado no ciclo em que print sobe;
 // o texto nao entra pelo processador.
 //
+// 0..9   programa, na estreia
+// 10..19 Entrada na primeira linha, nome do programa na segunda
+// 20..29 Saida na primeira linha, nome do programa na segunda
+// 30     "Preempcao?" na primeira linha, "1-Sim  2-Nao" na segunda
+// 32..35 teste de partida da BIOS: maximo, minimo, falha e carga do HD
+//
 // Cada frase tem 32 caracteres: os 16 primeiros na linha de cima,
 // os 16 seguintes na de baixo. Um espaco apaga a posicao.
 //
 // clk e o relogio de 50 MHz da placa. ocupado fica em 1 desde o pedido
-// ate a ultima escrita. O PC pode usa-lo para esperar, no mesmo papel
-// de carregando. print pode ser um pulso: o pedido fica guardado.
+// ate a frase poder ser lida. O processador anda a 1 MHz e troca de
+// programa em 10 us; sem essa espera a proxima escrita apaga o texto.
+// O PC usa ocupado para esperar, no mesmo papel de carregando.
+// print pode ser um pulso: o pedido fica guardado.
 module LCD (
 	input clk,
 	input reset,
 	input print,
-	input [3:0] n,
+	input [5:0] n,
 	output reg ocupado,
 	output LCD_ON,
 	output LCD_BLON,
@@ -28,27 +36,29 @@ module LCD (
 	assign LCD_BLON = 1'b1;
 	assign LCD_RW = 1'b0;
 
-	localparam [31:0] CICLO_SETUP  = 32'd20;      // 400 ns com o dado estavel
-	localparam [31:0] CICLO_EN     = 32'd25;      // 500 ns de LCD_EN em 1
-	localparam [31:0] ESPERA_CMD   = 32'd2500;    // 50 us
-	localparam [31:0] ESPERA_LIMPA = 32'd100000;  // 2 ms, comando 0x01
-	localparam [31:0] ESPERA_LIGA  = 32'd2000000; // 40 ms depois do reset
+	localparam [31:0] CICLO_SETUP  = 32'd20;          // 400 ns com o dado estavel
+	localparam [31:0] CICLO_EN     = 32'd25;          // 500 ns de LCD_EN em 1
+	localparam [31:0] ESPERA_CMD   = 32'd2500;        // 50 us
+	localparam [31:0] ESPERA_LIMPA = 32'd100000;      // 2 ms, comando 0x01
+	localparam [31:0] ESPERA_LIGA  = 32'd2000000;     // 40 ms depois do reset
+	localparam [31:0] ESPERA_LEITURA = 32'd25000000;  // 500 ms com a frase pronta
+	localparam [31:0] ESPERA_MENU    = 32'd100000000; // 2 s na pergunta, antes do botao
 
 	localparam [1:0] S_LIGA   = 2'd0;
 	localparam [1:0] S_ENVIA  = 2'd1;
 	localparam [1:0] S_OCIOSO = 2'd2;
+	localparam [1:0] S_SEGURA = 2'd3;
 
 	reg [1:0] estado;
 	reg [1:0] fase;
 	reg [31:0] contagem;
 	reg [1:0] indice_init;
 	reg [5:0] passo;
-	reg [3:0] msg;
+	reg [5:0] msg;
 	reg modo;       // 0 = configuracao, 1 = frase
 	reg limpa;      // 1 = a espera deste byte e a do comando de limpar
 	reg atendido;   // print ainda nao desceu desde o pedido aceito
 	reg pendente;   // ha uma frase para escrever
-
 	function [7:0] cmd_init;
 		input [1:0] i;
 		begin
@@ -61,24 +71,54 @@ module LCD (
 		end
 	endfunction
 
+	// O processador nao pode pedir a primeira frase enquanto o visor liga.
+	initial ocupado = 1'b1;
+
 	// i = 0 e o primeiro caractere da linha de cima.
 	// i = 16 e o primeiro da linha de baixo.
+	// 0..9 estreia, 10..19 entrada, 20..29 saida, 30 menu, 32..35 BIOS.
+	// Os numeros sao de 6 bits: 32 nao pode cair na frase 0.
 	function [7:0] caractere;
-		input [3:0] sel;
+		input [5:0] sel;
 		input [4:0] i;
 		reg [255:0] texto;
 		begin
 			case (sel)
-				4'd0: texto = {"Busca           ", "programa 0      "};
-				4'd1: texto = {"Collatz         ", "programa 1      "};
-				4'd2: texto = {"Fatorial        ", "programa 2      "};
-				4'd3: texto = {"Fibonacci       ", "programa 3      "};
-				4'd4: texto = {"MDC             ", "programa 4      "};
-				4'd5: texto = {"Palindromo      ", "programa 5      "};
-				4'd6: texto = {"Potencia        ", "programa 6      "};
-				4'd7: texto = {"Primo           ", "programa 7      "};
-				4'd8: texto = {"Soma PA         ", "programa 8      "};
-				4'd9: texto = {"Ordenacao       ", "programa 9      "};
+				6'd0:  texto = {"Busca           ", "programa 0      "};
+				6'd1:  texto = {"Collatz         ", "programa 1      "};
+				6'd2:  texto = {"Fatorial        ", "programa 2      "};
+				6'd3:  texto = {"Fibonacci       ", "programa 3      "};
+				6'd4:  texto = {"MDC             ", "programa 4      "};
+				6'd5:  texto = {"Palindromo      ", "programa 5      "};
+				6'd6:  texto = {"Potencia        ", "programa 6      "};
+				6'd7:  texto = {"Primo           ", "programa 7      "};
+				6'd8:  texto = {"Soma PA         ", "programa 8      "};
+				6'd9:  texto = {"Ordenacao       ", "programa 9      "};
+				6'd10: texto = {"Entrada         ", "Busca           "};
+				6'd11: texto = {"Entrada         ", "Collatz         "};
+				6'd12: texto = {"Entrada         ", "Fatorial        "};
+				6'd13: texto = {"Entrada         ", "Fibonacci       "};
+				6'd14: texto = {"Entrada         ", "MDC             "};
+				6'd15: texto = {"Entrada         ", "Palindromo      "};
+				6'd16: texto = {"Entrada         ", "Potencia        "};
+				6'd17: texto = {"Entrada         ", "Primo           "};
+				6'd18: texto = {"Entrada         ", "Soma PA         "};
+				6'd19: texto = {"Entrada         ", "Ordenacao       "};
+				6'd20: texto = {"Saida           ", "Busca           "};
+				6'd21: texto = {"Saida           ", "Collatz         "};
+				6'd22: texto = {"Saida           ", "Fatorial        "};
+				6'd23: texto = {"Saida           ", "Fibonacci       "};
+				6'd24: texto = {"Saida           ", "MDC             "};
+				6'd25: texto = {"Saida           ", "Palindromo      "};
+				6'd26: texto = {"Saida           ", "Potencia        "};
+				6'd27: texto = {"Saida           ", "Primo           "};
+				6'd28: texto = {"Saida           ", "Soma PA         "};
+				6'd29: texto = {"Saida           ", "Ordenacao       "};
+				6'd30: texto = {"Preempcao?      ", "1-Sim  2-Nao    "};
+				6'd32: texto = {"Teste de partida", "digite 1023     "};
+				6'd33: texto = {"Valor minimo    ", "digite 0        "};
+				6'd34: texto = {"Teste falhou    ", "repita o valor  "};
+				6'd35: texto = {"HD programa 10  ", "carregando SO   "};
 				default: texto = {"Mensagem        ", "invalida        "};
 			endcase
 			caractere = texto[(8 * (31 - i)) +: 8];
@@ -92,12 +132,12 @@ module LCD (
 			contagem <= 32'd0;
 			indice_init <= 2'd0;
 			passo <= 6'd0;
-			msg <= 4'd0;
+			msg <= 6'd0;
 			modo <= 1'b0;
 			limpa <= 1'b0;
 			atendido <= 1'b0;
 			pendente <= 1'b0;
-			ocupado <= 1'b0;
+			ocupado <= 1'b1;
 			LCD_EN <= 1'b0;
 			LCD_RS <= 1'b0;
 			LCD_DATA <= 8'h00;
@@ -158,9 +198,10 @@ module LCD (
 								contagem <= 32'd0;
 								fase <= 2'd0;
 								if (modo == 1'b0) begin
-									if (indice_init == 2'd3)
+									if (indice_init == 2'd3) begin
+										ocupado <= 1'b0;
 										estado <= S_OCIOSO;
-									else begin
+									end else begin
 										indice_init <= indice_init + 1'b1;
 										LCD_RS <= 1'b0;
 										LCD_DATA <= cmd_init(indice_init + 1'b1);
@@ -168,8 +209,8 @@ module LCD (
 									end
 								end else if (passo == 6'd33) begin
 									pendente <= 1'b0;
-									ocupado <= 1'b0;
-									estado <= S_OCIOSO;
+									contagem <= 32'd0;
+									estado <= S_SEGURA;
 								end else begin
 									passo <= passo + 1'b1;
 									if (passo + 1'b1 == 6'd17) begin
@@ -196,6 +237,9 @@ module LCD (
 					LCD_EN <= 1'b0;
 					if (pendente) begin
 						pendente <= 1'b0;
+						// O PRINT pode ter chegado com o registrador ainda em zero.
+						if (print)
+							msg <= n;
 						ocupado <= 1'b1;
 						modo <= 1'b1;
 						passo <= 6'd0;
@@ -206,6 +250,19 @@ module LCD (
 						LCD_DATA <= 8'h01;
 						estado <= S_ENVIA;
 					end
+				end
+
+				// A frase ja esta nas duas linhas. ocupado segue em 1
+				// para o PC nao pedir outra antes da leitura.
+				S_SEGURA: begin
+					LCD_EN <= 1'b0;
+					// A pergunta fica 2 s. Nesse tempo o botao ainda nao vale.
+					if (contagem == ((msg == 5'd30) ? ESPERA_MENU : ESPERA_LEITURA) - 1) begin
+						contagem <= 32'd0;
+						ocupado <= 1'b0;
+						estado <= S_OCIOSO;
+					end else
+						contagem <= contagem + 1'b1;
 				end
 
 				default: estado <= S_LIGA;

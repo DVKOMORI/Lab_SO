@@ -3,7 +3,8 @@ module HD (
     input [11:0] addr,             
     output wire [31:0] instrucao    // Instrução lida do HD para a memória
 );
-	 reg [31:0] Dados [0:4095];
+	 (* romstyle = "M9K" *) reg [31:0] Dados [0:4095];
+	 reg habilita_escrita = 1'b0;
 
 	 initial begin
 		//Dados memoria disponibilizada para cada programa 200 linhas
@@ -1258,7 +1259,7 @@ module HD (
 		Dados[2402] = 32'b00000000000000000000000001111110; //IN a0
 		Dados[2403] = 32'b00000000000000000001100010000001; //ADD t29, a0, zero
 		Dados[2404] = 32'b11111111100010000100111110011110; //SW t29, -2(fp)
-		Dados[2405] = 32'b00000000000001000000100011001001; //ADDI t30, zero, 1
+		Dados[2405] = 32'b00000000000010000000100011001001; //ADDI t30, zero, 2
 		Dados[2406] = 32'b11111111111110000100111110011111; //LW t57, -2(fp)
 		Dados[2407] = 32'b00000000000000100011111101000001; //ADD t56, t30, zero
 		Dados[2408] = 32'b00000000111101111110001000011101; //BLE t57, t56, L7
@@ -1311,7 +1312,14 @@ module HD (
 
 	 end
 	 
+	 // A escrita nao ocorre. As portas existem para o Quartus
+	 // nao deixar data, endereco e habilitacao sem driver.
+	 always @(posedge clk) begin
+		 if (habilita_escrita)
+			 Dados[addr] <= {32{1'b0}};
+	 end
+
     // Leitura no mesmo ciclo do endereco. Um registrador aqui
     // gravava a instrucao seguinte e deslocava o programa.
-    assign instrucao = Dados[addr] | {32{clk & 1'b0}};
+    assign instrucao = Dados[addr];
 endmodule

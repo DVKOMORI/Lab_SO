@@ -4,4 +4,11 @@ build/
 LAB_SO_RISC_V/Integracao/db/
 LAB_SO_RISC_V/Integracao/incremental_db/
 LAB_SO_RISC_V/Integracao/output_files/
+
+MUDANÇAS.txt
+
+*.jgeg
+*.log
+*.png
+*.svg
 *.bak

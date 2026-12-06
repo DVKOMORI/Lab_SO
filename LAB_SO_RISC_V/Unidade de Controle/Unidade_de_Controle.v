@@ -15,7 +15,12 @@ module Unidade_de_Controle (
 	 output reg Print,
 	 output reg Sinal_input,
 	 output reg Sinal_HD,
-	 output reg Print_LCD
+	 output reg Print_LCD,
+	 // [PREEMPCAO] WPC grava pc_salvo. RJC faz o PC receber pc_salvo.
+	 // MODO grava o bit que libera o quantum.
+	 output reg Grava_pc,
+	 output reg RJC,
+	 output reg Grava_modo
 );
 
 always @(*) begin
@@ -29,13 +34,16 @@ always @(*) begin
 	 JALR = 1'b0;					//JALR
     S_banco = 2'b00;				//0 || dado || 63
     S_num = 1'b0;					//banco || imediato
-    S_dado = 2'b01;				//Memoria || ULA || PC
+    S_dado = 2'b01;				//Memoria || ULA || PC || pc_salvo
     HLT = 1'b0;					//Trava o PC
     we = 1'b0;						//Memoria de Dados
 	 Print = 1'b0; 				//Mostra Display
 	 Sinal_input = 1'b0;       //Congela o PC para entrada 
 	 Sinal_HD = 1'b0;				//Sinal que o HD deve enviar dados ao programa
 	 Print_LCD = 1'b0;			//Sinal de controle do Display LCD
+	 Grava_pc = 1'b0;				// [PREEMPCAO] WPC
+	 RJC = 1'b0;					// [PREEMPCAO] salto para pc_salvo
+	 Grava_modo = 1'b0;			// [PREEMPCAO] MODO liga ou desliga o quantum
 	 
     case (opcode)
         6'b000000: begin end // NOP (valores padrão mantidos)
@@ -71,6 +79,11 @@ always @(*) begin
         6'b010110: begin Imediate_size = 2'b10; Jump = 1'b1; end 									  // J (salto direto)
 		  6'b100001: begin Imediate_size = 2'b01; RW = 1'b1; Jump = 1'b1; S_dado = 2'b10; end // JAL
 		  6'b100010: begin  RW = 1'b1; JALR = 1'b1; S_dado = 2'b10; end 			  //JALR																												  // JALR
+		  // [PREEMPCAO] PC fora do banco. RD em [11:6], RS em [17:12], resto zero.
+		  6'b100011: begin RW = 1'b1; S_dado = 2'b11; end // RPC rd: registrador <= pc_salvo
+		  6'b100100: begin Grava_pc = 1'b1; end          // WPC rs: pc_salvo <= RS
+		  6'b100101: begin RJC = 1'b1; end               // RJC: PC <= pc_salvo
+		  6'b100110: begin Grava_modo = 1'b1; end        // MODO rs: quantum_ligado <= RS[0]
         
 		  // --- Memória ---
         6'b011110: begin we=1'b1; S_banco = 2'b01; S_num = 1'b1; Imediate_size = 2'b11; end // SW (Store Byte/Palavra)       
@@ -82,7 +95,7 @@ always @(*) begin
 		  6'b111100: begin Print_LCD = 1'b1; S_banco = 2'b01; end
 		  
 		  // --- HD ---
-		  6'b111000: begin Sinal_HD = 1'b1; S_dado = 2'b10; end //HDload
+		  6'b111000: begin Sinal_HD = 1'b1; S_dado = 2'b10; end //HDload //ALTERADO PARA TENTAR IMPEDIR O SO DE RODAR
 		  
 		  default: HLT = 1; // Instrução inválida → trava processador
     endcase

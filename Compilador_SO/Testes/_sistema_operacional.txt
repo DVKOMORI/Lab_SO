@@ -64,7 +64,7 @@ void main(void) {
 	int modo;
 	print(30);
 	modo = input();
-	while (modo > 1) {
+	while (modo > 2) {
 		print(30);
 		modo = input();
 	}
