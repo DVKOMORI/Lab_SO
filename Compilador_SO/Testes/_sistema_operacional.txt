@@ -1,9 +1,14 @@
 /* Dispara carrega o programa em 823 e entra nele.
    Retoma recarrega o código, restaura o banco e volta com RJC.
-   Parar é o HLT de quando nenhum processo resta.
+   Parar reinicia a pilha e volta ao Menu.
    DefineModo liga ou desliga o quantum.
    A preempção entra em Continua. O fim do programa entra em Encerra.
-   Proximo avança a fila. Escalonar dá a vez ao próximo que ainda não terminou. */
+   programa[i] é o bloco do HD nesse índice, ou 10 se o índice está vazio.
+   caminho distingue o fim do programa (Encerra) da preempção (Continua).
+   30 preempção, 36 boas-vindas, 37 menu, 38 edição,
+   39..46 perguntas, 47 inválida, 48 nenhum, 49 trocados.
+   O gerador emite Menu, o lote e o escalonador em forma curta:
+   a tradução direta deste C- não cabe nas 600 palavras da imagem. */
 
 int BCP[704];
 int processoAtual;
@@ -11,6 +16,201 @@ int ctxScratch;
 int terminou[10];
 int iniciado[10];
 int pcInterrompido;
+int programa[10];
+int escolha[10];
+int destino[10];
+int caminho;
+
+int Contar(int marca) {
+	int i;
+	int c;
+	c = 0;
+	i = 0;
+	while (i < 10) {
+		if (programa[i] == marca)
+			c = c + 1;
+		i = i + 1;
+	}
+	return c;
+}
+
+int LerQtd(int frase, int limite) {
+	int q;
+	q = 0;
+	while (q < 1) {
+		print(frase);
+		q = input();
+		if (q < 1) {
+			print(47);
+			q = 0;
+		} else {
+			if (q > limite) {
+				print(47);
+				q = 0;
+			}
+		}
+	}
+	return q;
+}
+
+int JaLivre(int n, int k) {
+	int j;
+	j = 0;
+	while (j < n) {
+		if (escolha[j] == k)
+			return 0;
+		if (destino[j] == k)
+			return 0;
+		j = j + 1;
+	}
+	return 1;
+}
+
+int ParOk(int n, int a, int b) {
+	int livre;
+	if (a > 9)
+		return 0;
+	if (b > 9)
+		return 0;
+	if (programa[a] == 10)
+		return 0;
+	livre = JaLivre(n, a);
+	if (livre == 0)
+		return 0;
+	if (a != b) {
+		livre = JaLivre(n, b);
+		if (livre == 0)
+			return 0;
+	}
+	return 1;
+}
+
+int Aceita(int modo, int i, int k) {
+	int j;
+	int h;
+	int achou;
+	if (k > 9)
+		return 0;
+	j = 0;
+	while (j < i) {
+		if (escolha[j] == k)
+			return 0;
+		j = j + 1;
+	}
+	if (modo == 0) {
+		if (programa[k] != 10)
+			return 0;
+		h = 0;
+		achou = 0;
+		while (h < 10) {
+			if (programa[h] == k)
+				achou = 1;
+			h = h + 1;
+		}
+		if (achou == 1)
+			return 0;
+	} else {
+		if (programa[k] == 10)
+			return 0;
+	}
+	return 1;
+}
+
+int LerLote(int frase, int limite, int modo, int fixo) {
+	int q;
+	int i;
+	int k;
+	int ok;
+	int aceito;
+	if (fixo == 1)
+		q = 1;
+	else
+		q = LerQtd(frase, limite);
+	i = 0;
+	while (i < q) {
+		ok = 0;
+		while (ok == 0) {
+			if (fixo == 1)
+				print(frase);
+			else
+				print(40);
+			k = input();
+			aceito = Aceita(modo, i, k);
+			if (aceito == 1) {
+				escolha[i] = k;
+				ok = 1;
+			} else
+				print(47);
+		}
+		i = i + 1;
+	}
+	if (modo == 0) {
+		i = 0;
+		while (i < q) {
+			programa[escolha[i]] = escolha[i];
+			i = i + 1;
+		}
+	} else {
+		if (modo == 1) {
+			i = 0;
+			while (i < q) {
+				programa[escolha[i]] = 10;
+				i = i + 1;
+			}
+		}
+	}
+	return q;
+}
+
+void Renomear(int usados) {
+	int q;
+	int i;
+	int a;
+	int b;
+	int ok;
+	int bom;
+	int tmp;
+	int trocou;
+	q = LerQtd(42, usados);
+	i = 0;
+	trocou = 0;
+	while (i < q) {
+		ok = 0;
+		while (ok == 0) {
+			print(43);
+			a = input();
+			print(44);
+			b = input();
+			bom = ParOk(i, a, b);
+			if (bom == 1) {
+				escolha[i] = a;
+				destino[i] = b;
+				ok = 1;
+			} else
+				print(47);
+		}
+		i = i + 1;
+	}
+	i = 0;
+	while (i < q) {
+		a = escolha[i];
+		b = destino[i];
+		if (a != b) {
+			tmp = programa[a];
+			if (programa[b] == 10) {
+				programa[b] = tmp;
+				programa[a] = 10;
+			} else {
+				programa[a] = programa[b];
+				programa[b] = tmp;
+				trocou = 1;
+			}
+		}
+		i = i + 1;
+	}
+	if (trocou == 1)
+		print(49);
+}
 
 void Despacha(int n) {
 	processoAtual = n;
@@ -18,9 +218,8 @@ void Despacha(int n) {
 	if (iniciado[n] == 0) {
 		iniciado[n] = 1;
 		Dispara(n);
-	} else {
+	} else
 		Retoma(n);
-	}
 }
 
 int Proximo(int atual) {
@@ -54,28 +253,121 @@ void Continua(void) {
 }
 
 /* Entrada do JALR com que o programa volta ao sistema operacional. */
-void Encerra(void){
+void Encerra(void) {
 	terminou[processoAtual] = 1;
 	Continua();
 }
 
-void main(void) {
+void Preparar(int q) {
 	int n;
-	int modo;
-	print(30);
-	modo = input();
-	while (modo > 2) {
-		print(30);
-		modo = input();
-	}
-	if (modo != 1)
-		modo = 0;
-	DefineModo(modo);
 	n = 0;
 	while (n < 10) {
-		terminou[n] = 0;
+		terminou[n] = 1;
 		iniciado[n] = 0;
 		n = n + 1;
 	}
-	Escalonar(0);
+	n = 0;
+	while (n < q) {
+		terminou[programa[escolha[n]]] = 0;
+		n = n + 1;
+	}
+}
+
+void Executar(void) {
+	int op;
+	int k;
+	int n;
+	int q;
+	n = Contar(10);
+	if (n == 10) {
+		print(48);
+		return;
+	}
+	op = 0;
+	while (op == 0) {
+		print(30);
+		k = input();
+		if (k == 1)
+			op = 1;
+		else {
+			if (k == 2)
+				op = 2;
+			else {
+				if (k == 3)
+					op = 3;
+				else
+					print(47);
+			}
+		}
+	}
+	if (op == 3)
+		return;
+	if (op == 1) {
+		q = LerLote(45, 10 - n, 2, 0);
+		DefineModo(1);
+		Preparar(q);
+		Escalonar(0);
+	} else {
+		q = LerLote(46, 1, 2, 1);
+		DefineModo(0);
+		Preparar(q);
+		Escalonar(0);
+	}
+}
+
+void Editar(void) {
+	int op;
+	int n;
+	op = 4;
+	while (op > 3) {
+		print(38);
+		op = input();
+		if (op > 3)
+			print(47);
+	}
+	if (op == 3)
+		return;
+	n = Contar(10);
+	if (op == 0) {
+		if (n < 1)
+			print(47);
+		else
+			LerLote(39, n, 0, 0);
+	} else {
+		if (n == 10)
+			print(48);
+		else {
+			if (op == 1)
+				LerLote(41, 10 - n, 1, 0);
+			else
+				Renomear(10 - n);
+		}
+	}
+}
+
+void Menu(void) {
+	int op;
+	while (1) {
+		print(37);
+		op = input();
+		if (op == 0)
+			Editar();
+		else {
+			if (op == 1)
+				Executar();
+			else
+				print(47);
+		}
+	}
+}
+
+void main(void) {
+	int n;
+	n = 0;
+	while (n < 10) {
+		programa[n] = 10;
+		n = n + 1;
+	}
+	print(36);
+	Menu();
 }

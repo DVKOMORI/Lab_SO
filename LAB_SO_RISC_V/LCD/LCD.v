@@ -4,11 +4,13 @@
 // e a escreve nas duas linhas. n e copiado no ciclo em que print sobe;
 // o texto nao entra pelo processador.
 //
-// 0..9   programa, na estreia
+// 0..9   nome do programa, na estreia. A segunda linha fica vazia.
 // 10..19 Entrada na primeira linha, nome do programa na segunda
 // 20..29 Saida na primeira linha, nome do programa na segunda
 // 30     "Preempcao?" na primeira linha, "1-Sim  2-Nao" na segunda
 // 32..35 teste de partida da BIOS: maximo, minimo, falha e carga do HD
+// 36..49 menu, perguntas e avisos. Ficam 2 s na tela.
+// 50..59 indice logico 0..9, na estreia do programa escolhido
 //
 // Cada frase tem 32 caracteres: os 16 primeiros na linha de cima,
 // os 16 seguintes na de baixo. Um espaco apaga a posicao.
@@ -74,26 +76,31 @@ module LCD (
 	// O processador nao pode pedir a primeira frase enquanto o visor liga.
 	initial ocupado = 1'b1;
 
+	// A pergunta fica 2 s. Nesse tempo o botao ainda nao vale.
+	// A BIOS (32..35) e o indice logico (50..59) continuam em 500 ms.
+	wire segura_menu;
+	assign segura_menu = (msg == 6'd30) || ((msg >= 6'd36) && (msg <= 6'd49));
+
 	// i = 0 e o primeiro caractere da linha de cima.
 	// i = 16 e o primeiro da linha de baixo.
-	// 0..9 estreia, 10..19 entrada, 20..29 saida, 30 menu, 32..35 BIOS.
-	// Os numeros sao de 6 bits: 32 nao pode cair na frase 0.
+	// 0..9 estreia, 10..19 entrada, 20..29 saida, 30 preempcao, 32..35 BIOS.
+	// 36..49 menu e 50..59 indice logico. 32 nao pode cair na frase 0.
 	function [7:0] caractere;
 		input [5:0] sel;
 		input [4:0] i;
 		reg [255:0] texto;
 		begin
 			case (sel)
-				6'd0:  texto = {"Busca           ", "programa 0      "};
-				6'd1:  texto = {"Collatz         ", "programa 1      "};
-				6'd2:  texto = {"Fatorial        ", "programa 2      "};
-				6'd3:  texto = {"Fibonacci       ", "programa 3      "};
-				6'd4:  texto = {"MDC             ", "programa 4      "};
-				6'd5:  texto = {"Palindromo      ", "programa 5      "};
-				6'd6:  texto = {"Potencia        ", "programa 6      "};
-				6'd7:  texto = {"Primo           ", "programa 7      "};
-				6'd8:  texto = {"Soma PA         ", "programa 8      "};
-				6'd9:  texto = {"Ordenacao       ", "programa 9      "};
+				6'd0:  texto = {"Busca           ", "                "};
+				6'd1:  texto = {"Collatz         ", "                "};
+				6'd2:  texto = {"Fatorial        ", "                "};
+				6'd3:  texto = {"Fibonacci       ", "                "};
+				6'd4:  texto = {"MDC             ", "                "};
+				6'd5:  texto = {"Palindromo      ", "                "};
+				6'd6:  texto = {"Potencia        ", "                "};
+				6'd7:  texto = {"Primo           ", "                "};
+				6'd8:  texto = {"Soma PA         ", "                "};
+				6'd9:  texto = {"Ordenacao       ", "                "};
 				6'd10: texto = {"Entrada         ", "Busca           "};
 				6'd11: texto = {"Entrada         ", "Collatz         "};
 				6'd12: texto = {"Entrada         ", "Fatorial        "};
@@ -119,6 +126,30 @@ module LCD (
 				6'd33: texto = {"Valor minimo    ", "digite 0        "};
 				6'd34: texto = {"Teste falhou    ", "repita o valor  "};
 				6'd35: texto = {"HD programa 10  ", "carregando SO   "};
+				6'd36: texto = {"Bem-vindo ao SO ", "RISC-DV!        "};
+				6'd37: texto = {"MENU PRINCIPAL  ", "0-Editar 1-Exec "};
+				6'd38: texto = {"0-ADD 1-DEL     ", "2-REN           "};
+				6'd39: texto = {"Quantos ADD?    ", "e os indices    "};
+				6'd40: texto = {"Informe indice  ", "e tecle o botao "};
+				6'd41: texto = {"Quantos DEL?    ", "e os indices    "};
+				6'd42: texto = {"Quantos REN?    ", "indice e destino"};
+				6'd43: texto = {"Indice atual    ", "cadastrado      "};
+				6'd44: texto = {"Novo indice     ", "0 a 9           "};
+				6'd45: texto = {"Quantos executar", "e os indices    "};
+				6'd46: texto = {"Qual programa?  ", "um indice       "};
+				6'd47: texto = {"Operacao        ", "invalida        "};
+				6'd48: texto = {"Nenhum programa ", "cadastrado      "};
+				6'd49: texto = {"Indices         ", "trocados        "};
+				6'd50: texto = {"Indice logico   ", "0               "};
+				6'd51: texto = {"Indice logico   ", "1               "};
+				6'd52: texto = {"Indice logico   ", "2               "};
+				6'd53: texto = {"Indice logico   ", "3               "};
+				6'd54: texto = {"Indice logico   ", "4               "};
+				6'd55: texto = {"Indice logico   ", "5               "};
+				6'd56: texto = {"Indice logico   ", "6               "};
+				6'd57: texto = {"Indice logico   ", "7               "};
+				6'd58: texto = {"Indice logico   ", "8               "};
+				6'd59: texto = {"Indice logico   ", "9               "};
 				default: texto = {"Mensagem        ", "invalida        "};
 			endcase
 			caractere = texto[(8 * (31 - i)) +: 8];
@@ -256,8 +287,7 @@ module LCD (
 				// para o PC nao pedir outra antes da leitura.
 				S_SEGURA: begin
 					LCD_EN <= 1'b0;
-					// A pergunta fica 2 s. Nesse tempo o botao ainda nao vale.
-					if (contagem == ((msg == 5'd30) ? ESPERA_MENU : ESPERA_LEITURA) - 1) begin
+					if (contagem == (segura_menu ? ESPERA_MENU : ESPERA_LEITURA) - 1) begin
 						contagem <= 32'd0;
 						ocupado <= 1'b0;
 						estado <= S_OCIOSO;

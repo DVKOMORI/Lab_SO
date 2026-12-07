@@ -10,6 +10,9 @@
 
 static int temp_count = 0;
 static int label_count = 0;
+/* O sistema operacional recomeça a numeração em cada função.
+   t56 e t57 continuam só como rascunho do gerador. */
+static int reusa_temps = 0;
 static FILE *ir_file = NULL;
 static char escopo_geracao_atual[SCOPE_SIZE] = "global";
 
@@ -303,7 +306,9 @@ static void gerar_declaracao(ASTnode *t) {
 
         case FunK: {
             const char *tipo_str = (t->tipo == TypeInt) ? "int" : "void";
-            
+            if (reusa_temps)
+                temp_count = 0;
+
             emitir_quad("FUN", tipo_str, t->attr.lexema, NULL);
             
             /* Emite parâmetros */
@@ -532,6 +537,7 @@ void gerar_codigo(ASTnode *t, const char *filename) {
 
     /* Reseta estado global */
     temp_count = 0;
+    reusa_temps = filename && strcmp(filename, "_sistema_operacional") == 0;
     label_count = 0;
     snprintf(escopo_geracao_atual, sizeof(escopo_geracao_atual), "global");
     init_quads();

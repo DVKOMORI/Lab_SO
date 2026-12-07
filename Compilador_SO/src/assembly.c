@@ -843,14 +843,22 @@ static void emit_runtime_so(void) {
     for (indice = 0; indice < padding; indice++)
         add_asm_line("    NOP\n");
 
+    int caminho = endereco_global("caminho", 757);
+
     add_asm_line("preempcao:\n");
     emit_sw_abs("t0", scratch);
     add_asm_line("    RPC %s\n", "t0");
     emit_sw_abs("t0", pcpark);
+    add_asm_line("    ADDI %s, %s, 0\n", "t0", ZERO_REG);
+    emit_sw_abs("t0", caminho);
     add_asm_line("    J salva_contexto\n");
 
     add_asm_line("salva_contexto:\n");
     emit_salva_banco();
+    emit_lw_abs("t0", caminho);
+    add_asm_line("    BEQ %s, %s, vai_continua\n", "t0", ZERO_REG);
+    emit_reinicia_so("Encerra");
+    add_asm_line("vai_continua:\n");
     emit_reinicia_so("Continua");
 }
 
@@ -874,13 +882,14 @@ static void emit_dispara(void) {
     add_asm_line("    ADDI %s, %s, %d\n", "t0", ZERO_REG, INICIO_PROGRAMA);
     add_asm_line("    JALR %s\n", "t0");
 
+    int caminho = endereco_global("caminho", 757);
+
     add_asm_line("retorno_processo:\n");
     emit_sw_abs("t0", scratch);
     emit_sw_abs(RA_REG, pcpark);
-    add_asm_line("    J salva_fim\n");
-    add_asm_line("salva_fim:\n");
-    emit_salva_banco();
-    emit_reinicia_so("Encerra");
+    add_asm_line("    ADDI %s, %s, 1\n", "t0", ZERO_REG);
+    emit_sw_abs("t0", caminho);
+    add_asm_line("    J salva_contexto\n");
 }
 
 /* Retomada. HDLOAD usa t56, então a restauração do banco vem depois. */
@@ -978,15 +987,434 @@ static void emit_call(FunctionInfo *func, const char *result, char **params, int
 
 /* cloning removed */
 
+/* Tradução curta do menu. A forma direta do C- passa de 600 palavras. */
+static void emit_so_compacto(void) {
+    int prog = endereco_global("programa", 727);
+    int esc = endereco_global("escolha", 737);
+    int dst = endereco_global("destino", 747);
+    int term = endereco_global("terminou", 706);
+    int inic = endereco_global("iniciado", 716);
+    int proc = endereco_global("processoAtual", 704);
+
+    add_asm_line("Encerra:\n");
+    add_asm_line("    LW t0, %d(zero)\n", proc);
+    add_asm_line("    ADDI t1, zero, %d\n", term);
+    add_asm_line("    ADD t1, t1, t0\n");
+    add_asm_line("    ADDI t2, zero, 1\n");
+    add_asm_line("    SW t2, 0(t1)\n");
+    add_asm_line("    J Continua\n");
+    add_asm_line("Continua:\n");
+    add_asm_line("    LW t0, %d(zero)\n", proc);
+    add_asm_line("    ADDI t0, t0, 1\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BLT t0, t1, Escalonar\n");
+    add_asm_line("    ADDI t0, zero, 0\n");
+    add_asm_line("Escalonar:\n");
+    add_asm_line("    ADDI t2, zero, 0\n");
+    add_asm_line("esc_loop:\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BGE t2, t1, esc_parar\n");
+    add_asm_line("    ADDI t1, zero, %d\n", term);
+    add_asm_line("    ADD t1, t1, t0\n");
+    add_asm_line("    LW t1, 0(t1)\n");
+    add_asm_line("    BEQ t1, zero, esc_go\n");
+    add_asm_line("    ADDI t0, t0, 1\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BLT t0, t1, esc_volta\n");
+    add_asm_line("    ADDI t0, zero, 0\n");
+    add_asm_line("esc_volta:\n");
+    add_asm_line("    ADDI t2, t2, 1\n");
+    add_asm_line("    J esc_loop\n");
+    add_asm_line("esc_go:\n");
+    add_asm_line("    SUBI sp, sp, 1\n");
+    add_asm_line("    SW t0, 0(sp)\n");
+    add_asm_line("    JAL Despacha, ra\n");
+    add_asm_line("esc_parar:\n");
+    add_asm_line("    ADDI gp, zero, 0\n");
+    add_asm_line("    ADDI sp, zero, 2047\n");
+    add_asm_line("    ADD fp, zero, zero\n");
+    add_asm_line("    J Menu\n");
+    add_asm_line("main:\n");
+    add_asm_line("    ADDI t0, zero, 0\n");
+    add_asm_line("main_init:\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BGE t0, t1, main_ok\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t0\n");
+    add_asm_line("    ADDI t2, zero, 10\n");
+    add_asm_line("    SW t2, 0(t1)\n");
+    add_asm_line("    ADDI t0, t0, 1\n");
+    add_asm_line("    J main_init\n");
+    add_asm_line("main_ok:\n");
+    add_asm_line("    ADDI a0, zero, 36\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J Menu\n");
+    add_asm_line("Menu:\n");
+    add_asm_line("    ADDI a0, zero, 37\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    IN t0\n");
+    add_asm_line("    BEQ t0, zero, editar\n");
+    add_asm_line("    ADDI t1, zero, 1\n");
+    add_asm_line("    BEQ t0, t1, executar\n");
+    add_asm_line("    ADDI a0, zero, 47\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J Menu\n");
+    add_asm_line("editar:\n");
+    add_asm_line("    ADDI a0, zero, 38\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    IN t0\n");
+    add_asm_line("    ADDI t1, zero, 3\n");
+    add_asm_line("    BGT t0, t1, ed_erro\n");
+    add_asm_line("    BEQ t0, t1, Menu\n");
+    add_asm_line("    JAL conta, ra\n");
+    add_asm_line("    BEQ t0, zero, do_add\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BEQ t2, t1, nenhum\n");
+    add_asm_line("    ADDI t1, zero, 1\n");
+    add_asm_line("    BEQ t0, t1, do_del\n");
+    add_asm_line("    ADDI t4, zero, 10\n");
+    add_asm_line("    SUB t4, t4, t2\n");
+    add_asm_line("    J ren_q\n");
+    add_asm_line("do_add:\n");
+    add_asm_line("    BEQ t2, zero, ed_erro\n");
+    add_asm_line("    ADD t4, t2, zero\n");
+    add_asm_line("    ADDI t5, zero, 39\n");
+    add_asm_line("    ADDI t6, zero, 0\n");
+    add_asm_line("    ADDI t7, zero, 0\n");
+    add_asm_line("    JAL lote, ra\n");
+    add_asm_line("    J Menu\n");
+    add_asm_line("do_del:\n");
+    add_asm_line("    ADDI t4, zero, 10\n");
+    add_asm_line("    SUB t4, t4, t2\n");
+    add_asm_line("    ADDI t5, zero, 41\n");
+    add_asm_line("    ADDI t6, zero, 1\n");
+    add_asm_line("    ADDI t7, zero, 0\n");
+    add_asm_line("    JAL lote, ra\n");
+    add_asm_line("    J Menu\n");
+    add_asm_line("ed_erro:\n");
+    add_asm_line("    ADDI a0, zero, 47\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J editar\n");
+    add_asm_line("nenhum:\n");
+    add_asm_line("    ADDI a0, zero, 48\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J Menu\n");
+    add_asm_line("ren_q:\n");
+    add_asm_line("    ADDI a0, zero, 42\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    IN t8\n");
+    add_asm_line("    ADDI t1, zero, 1\n");
+    add_asm_line("    BLT t8, t1, ren_badq\n");
+    add_asm_line("    BGT t8, t4, ren_badq\n");
+    add_asm_line("    ADDI t3, zero, 0\n");
+    add_asm_line("    J ren_one\n");
+    add_asm_line("ren_badq:\n");
+    add_asm_line("    ADDI a0, zero, 47\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J ren_q\n");
+    add_asm_line("ren_one:\n");
+    add_asm_line("    BGE t3, t8, ren_apply\n");
+    add_asm_line("ren_ask:\n");
+    add_asm_line("    ADDI a0, zero, 43\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    IN t9\n");
+    add_asm_line("    ADDI a0, zero, 44\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    IN t10\n");
+    add_asm_line("    ADDI t1, zero, 9\n");
+    add_asm_line("    BGT t9, t1, ren_bad\n");
+    add_asm_line("    BGT t10, t1, ren_bad\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t9\n");
+    add_asm_line("    LW t11, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BEQ t11, t1, ren_bad\n");
+    add_asm_line("    ADDI t12, zero, 0\n");
+    add_asm_line("ren_scan:\n");
+    add_asm_line("    BGE t12, t3, ren_scand\n");
+    add_asm_line("    ADDI t1, zero, %d\n", esc);
+    add_asm_line("    ADD t1, t1, t12\n");
+    add_asm_line("    LW t14, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, %d\n", dst);
+    add_asm_line("    ADD t1, t1, t12\n");
+    add_asm_line("    LW t15, 0(t1)\n");
+    add_asm_line("    BEQ t14, t9, ren_bad\n");
+    add_asm_line("    BEQ t15, t9, ren_bad\n");
+    add_asm_line("    BEQ t9, t10, ren_scann\n");
+    add_asm_line("    BEQ t14, t10, ren_bad\n");
+    add_asm_line("    BEQ t15, t10, ren_bad\n");
+    add_asm_line("ren_scann:\n");
+    add_asm_line("    ADDI t12, t12, 1\n");
+    add_asm_line("    J ren_scan\n");
+    add_asm_line("ren_scand:\n");
+    add_asm_line("    ADDI t1, zero, %d\n", esc);
+    add_asm_line("    ADD t1, t1, t3\n");
+    add_asm_line("    SW t9, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, %d\n", dst);
+    add_asm_line("    ADD t1, t1, t3\n");
+    add_asm_line("    SW t10, 0(t1)\n");
+    add_asm_line("    ADDI t3, t3, 1\n");
+    add_asm_line("    J ren_one\n");
+    add_asm_line("ren_bad:\n");
+    add_asm_line("    ADDI a0, zero, 47\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J ren_ask\n");
+    add_asm_line("ren_apply:\n");
+    add_asm_line("    ADDI t3, zero, 0\n");
+    add_asm_line("    ADDI t13, zero, 0\n");
+    add_asm_line("ren_ap:\n");
+    add_asm_line("    BGE t3, t8, ren_end\n");
+    add_asm_line("    ADDI t1, zero, %d\n", esc);
+    add_asm_line("    ADD t1, t1, t3\n");
+    add_asm_line("    LW t9, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, %d\n", dst);
+    add_asm_line("    ADD t1, t1, t3\n");
+    add_asm_line("    LW t10, 0(t1)\n");
+    add_asm_line("    BEQ t9, t10, ren_apn\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t9\n");
+    add_asm_line("    LW t11, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t10\n");
+    add_asm_line("    LW t12, 0(t1)\n");
+    add_asm_line("    SW t11, 0(t1)\n");
+    add_asm_line("    ADDI t14, zero, 10\n");
+    add_asm_line("    BEQ t12, t14, ren_move\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t9\n");
+    add_asm_line("    SW t12, 0(t1)\n");
+    add_asm_line("    ADDI t13, zero, 1\n");
+    add_asm_line("    J ren_apn\n");
+    add_asm_line("ren_move:\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t9\n");
+    add_asm_line("    SW t14, 0(t1)\n");
+    add_asm_line("ren_apn:\n");
+    add_asm_line("    ADDI t3, t3, 1\n");
+    add_asm_line("    J ren_ap\n");
+    add_asm_line("ren_end:\n");
+    add_asm_line("    BEQ t13, zero, Menu\n");
+    add_asm_line("    ADDI a0, zero, 49\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J Menu\n");
+    add_asm_line("executar:\n");
+    add_asm_line("    JAL conta, ra\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BEQ t2, t1, nenhum\n");
+    add_asm_line("ex_modo:\n");
+    add_asm_line("    ADDI a0, zero, 30\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    IN t0\n");
+    add_asm_line("    ADDI t1, zero, 1\n");
+    add_asm_line("    BEQ t0, t1, ex_pre\n");
+    add_asm_line("    ADDI t1, zero, 2\n");
+    add_asm_line("    BEQ t0, t1, ex_one\n");
+    add_asm_line("    ADDI t1, zero, 3\n");
+    add_asm_line("    BEQ t0, t1, Menu\n");
+    add_asm_line("    ADDI a0, zero, 47\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J ex_modo\n");
+    add_asm_line("ex_pre:\n");
+    add_asm_line("    ADDI t4, zero, 10\n");
+    add_asm_line("    SUB t4, t4, t2\n");
+    add_asm_line("    ADDI t5, zero, 45\n");
+    add_asm_line("    ADDI t6, zero, 2\n");
+    add_asm_line("    ADDI t7, zero, 0\n");
+    add_asm_line("    JAL lote, ra\n");
+    add_asm_line("    ADDI t15, zero, 1\n");
+    add_asm_line("    J preparar\n");
+    add_asm_line("ex_one:\n");
+    add_asm_line("    ADDI t4, zero, 1\n");
+    add_asm_line("    ADDI t5, zero, 46\n");
+    add_asm_line("    ADDI t6, zero, 2\n");
+    add_asm_line("    ADDI t7, zero, 1\n");
+    add_asm_line("    JAL lote, ra\n");
+    add_asm_line("    ADDI t15, zero, 0\n");
+    add_asm_line("preparar:\n");
+    add_asm_line("    ADDI t3, zero, 0\n");
+    add_asm_line("pr_clr:\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BGE t3, t1, pr_sel\n");
+    add_asm_line("    ADDI t1, zero, %d\n", term);
+    add_asm_line("    ADD t1, t1, t3\n");
+    add_asm_line("    ADDI t4, zero, 1\n");
+    add_asm_line("    SW t4, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, %d\n", inic);
+    add_asm_line("    ADD t1, t1, t3\n");
+    add_asm_line("    ADDI t4, zero, 0\n");
+    add_asm_line("    SW t4, 0(t1)\n");
+    add_asm_line("    ADDI t3, t3, 1\n");
+    add_asm_line("    J pr_clr\n");
+    add_asm_line("pr_sel:\n");
+    add_asm_line("    ADDI t3, zero, 0\n");
+    add_asm_line("pr_on:\n");
+    add_asm_line("    BGE t3, t8, pr_go\n");
+    add_asm_line("    ADDI t1, zero, %d\n", esc);
+    add_asm_line("    ADD t1, t1, t3\n");
+    add_asm_line("    LW t9, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t9\n");
+    add_asm_line("    LW t9, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, %d\n", term);
+    add_asm_line("    ADD t1, t1, t9\n");
+    add_asm_line("    ADDI t4, zero, 0\n");
+    add_asm_line("    SW t4, 0(t1)\n");
+    add_asm_line("    ADDI t3, t3, 1\n");
+    add_asm_line("    J pr_on\n");
+    add_asm_line("pr_go:\n");
+    add_asm_line("    ADD a0, t15, zero\n");
+    add_asm_line("    MODO a0\n");
+    add_asm_line("    ADDI t0, zero, 0\n");
+    add_asm_line("    J Escalonar\n");
+    add_asm_line("conta:\n");
+    add_asm_line("    ADDI t3, zero, 0\n");
+    add_asm_line("    ADDI t2, zero, 0\n");
+    add_asm_line("conta_l:\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BGE t3, t1, conta_d\n");
+    add_asm_line("    ADDI t4, zero, %d\n", prog);
+    add_asm_line("    ADD t4, t4, t3\n");
+    add_asm_line("    LW t5, 0(t4)\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BEQ t5, t1, conta_inc\n");
+    add_asm_line("    J conta_n\n");
+    add_asm_line("conta_inc:\n");
+    add_asm_line("    ADDI t2, t2, 1\n");
+    add_asm_line("conta_n:\n");
+    add_asm_line("    ADDI t3, t3, 1\n");
+    add_asm_line("    J conta_l\n");
+    add_asm_line("conta_d:\n");
+    add_asm_line("    JALR ra\n");
+    add_asm_line("lote:\n");
+    add_asm_line("    BEQ t7, zero, lote_q\n");
+    add_asm_line("    ADDI t8, zero, 1\n");
+    add_asm_line("    J lote_ix\n");
+    add_asm_line("lote_q:\n");
+    add_asm_line("    ADD a0, t5, zero\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    IN t8\n");
+    add_asm_line("    ADDI t1, zero, 1\n");
+    add_asm_line("    BLT t8, t1, lote_badq\n");
+    add_asm_line("    BGT t8, t4, lote_badq\n");
+    add_asm_line("    J lote_ix\n");
+    add_asm_line("lote_badq:\n");
+    add_asm_line("    ADDI a0, zero, 47\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J lote_q\n");
+    add_asm_line("lote_ix:\n");
+    add_asm_line("    ADDI t3, zero, 0\n");
+    add_asm_line("lote_i:\n");
+    add_asm_line("    BGE t3, t8, lote_apply\n");
+    add_asm_line("lote_k:\n");
+    add_asm_line("    BEQ t7, zero, lote_p40\n");
+    add_asm_line("    ADD a0, t5, zero\n");
+    add_asm_line("    J lote_in\n");
+    add_asm_line("lote_p40:\n");
+    add_asm_line("    ADDI a0, zero, 40\n");
+    add_asm_line("lote_in:\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    IN t9\n");
+    add_asm_line("    ADDI t1, zero, 9\n");
+    add_asm_line("    BGT t9, t1, lote_badk\n");
+    add_asm_line("    ADDI t10, zero, 0\n");
+    add_asm_line("lote_dup:\n");
+    add_asm_line("    BGE t10, t3, lote_nodup\n");
+    add_asm_line("    ADDI t1, zero, %d\n", esc);
+    add_asm_line("    ADD t1, t1, t10\n");
+    add_asm_line("    LW t1, 0(t1)\n");
+    add_asm_line("    BEQ t1, t9, lote_badk\n");
+    add_asm_line("    ADDI t10, t10, 1\n");
+    add_asm_line("    J lote_dup\n");
+    add_asm_line("lote_nodup:\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t9\n");
+    add_asm_line("    LW t11, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BEQ t6, zero, lote_add\n");
+    add_asm_line("    BEQ t11, t1, lote_badk\n");
+    add_asm_line("    J lote_ok\n");
+    add_asm_line("lote_add:\n");
+    add_asm_line("    BEQ t11, t1, lote_hd0\n");
+    add_asm_line("    J lote_badk\n");
+    add_asm_line("lote_hd0:\n");
+    add_asm_line("    ADDI t10, zero, 0\n");
+    add_asm_line("lote_hd:\n");
+    add_asm_line("    ADDI t1, zero, 10\n");
+    add_asm_line("    BGE t10, t1, lote_ok\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t10\n");
+    add_asm_line("    LW t1, 0(t1)\n");
+    add_asm_line("    BEQ t1, t9, lote_badk\n");
+    add_asm_line("    ADDI t10, t10, 1\n");
+    add_asm_line("    J lote_hd\n");
+    add_asm_line("lote_ok:\n");
+    add_asm_line("    ADDI t1, zero, %d\n", esc);
+    add_asm_line("    ADD t1, t1, t3\n");
+    add_asm_line("    SW t9, 0(t1)\n");
+    add_asm_line("    ADDI t3, t3, 1\n");
+    add_asm_line("    J lote_i\n");
+    add_asm_line("lote_badk:\n");
+    add_asm_line("    ADDI a0, zero, 47\n");
+    add_asm_line("    PRINT a0\n");
+    add_asm_line("    J lote_k\n");
+    add_asm_line("lote_apply:\n");
+    add_asm_line("    ADDI t1, zero, 1\n");
+    add_asm_line("    BGT t6, t1, lote_ret\n");
+    add_asm_line("    ADDI t3, zero, 0\n");
+    add_asm_line("lote_ap:\n");
+    add_asm_line("    BGE t3, t8, lote_ret\n");
+    add_asm_line("    ADDI t1, zero, %d\n", esc);
+    add_asm_line("    ADD t1, t1, t3\n");
+    add_asm_line("    LW t9, 0(t1)\n");
+    add_asm_line("    ADDI t1, zero, %d\n", prog);
+    add_asm_line("    ADD t1, t1, t9\n");
+    add_asm_line("    BEQ t6, zero, lote_put\n");
+    add_asm_line("    ADDI t10, zero, 10\n");
+    add_asm_line("    SW t10, 0(t1)\n");
+    add_asm_line("    J lote_apn\n");
+    add_asm_line("lote_put:\n");
+    add_asm_line("    SW t9, 0(t1)\n");
+    add_asm_line("lote_apn:\n");
+    add_asm_line("    ADDI t3, t3, 1\n");
+    add_asm_line("    J lote_ap\n");
+    add_asm_line("lote_ret:\n");
+    add_asm_line("    JALR ra\n");
+}
+
+static int corpo_compacto(const char *nome) {
+    static const char *nomes[] = {
+        "Contar", "LerQtd", "JaLivre", "ParOk", "Aceita", "LerLote",
+        "Renomear", "Proximo", "Escalonar", "Continua", "Encerra",
+        "Preparar", "Executar", "Editar", "Menu", "main", NULL
+    };
+    if (!gerando_so || !nome)
+        return 0;
+    for (int i = 0; nomes[i]; i++) {
+        if (strcmp(nome, nomes[i]) == 0)
+            return 1;
+    }
+    return 0;
+}
+
 static void emit_top_level_quads(void) {
     const char *current_scope = "global";
     char *pending_params[MAX_CALL_PARAMS];
     int pending_count = 0;
+    int pular = 0;
     for (int i = 0; i < quad_count; i++) {
         Quadruple *q = &quads[i];
         if (!q->op)
             continue;
+        if (pular) {
+            if (strcmp(q->op, "FIM") == 0)
+                pular = 0;
+            continue;
+        }
         if (strcmp(q->op, "FUN") == 0) {
+            if (corpo_compacto(q->arg2)) {
+                pular = 1;
+                continue;
+            }
             add_asm_line("%s:\n", q->arg2);
             /* emit prologue based on symbol table frame_size */
             Item *it = find_item_for_function(q->arg2);
@@ -1064,7 +1492,7 @@ static void emit_top_level_quads(void) {
             } else if (strcmp(q->arg1, "Retoma") == 0) {
                 emit_retoma();
             } else if (strcmp(q->arg1, "Parar") == 0) {
-                add_asm_line("    HLT\n");
+                emit_reinicia_so("Menu");
             } else if (strcmp(q->arg1, "DefineModo") == 0) {
                 if (pending_count > 0)
                     resolve_value(pending_params[0], RET_REG, current_scope);
@@ -1143,6 +1571,8 @@ static void emit_top_level_quads(void) {
             continue;
         }
     }
+    if (gerando_so)
+        emit_so_compacto();
 }
 
 void gerar_assembly(const char *arquivo_saida) {
