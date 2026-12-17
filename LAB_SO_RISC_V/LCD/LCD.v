@@ -7,17 +7,18 @@
 // 0..9   nome do programa, na estreia. A segunda linha fica vazia.
 // 10..19 Entrada na primeira linha, nome do programa na segunda
 // 20..29 Saida na primeira linha, nome do programa na segunda
-// 30     "Preempcao?" na primeira linha, "1-Sim  2-Nao" na segunda
+// 30     "Preempcao?" na primeira linha, "1-Sim  0-Nao" na segunda
 // 32..35 teste de partida da BIOS: maximo, minimo, falha e carga do HD
-// 36..49 menu, perguntas e avisos. Ficam 2 s na tela.
+// 36..49 menu, perguntas e avisos. Ficam 400 ms antes do botao.
 // 50..59 indice logico 0..9, na estreia do programa escolhido
 //
 // Cada frase tem 32 caracteres: os 16 primeiros na linha de cima,
 // os 16 seguintes na de baixo. Um espaco apaga a posicao.
 //
 // clk e o relogio de 50 MHz da placa. ocupado fica em 1 desde o pedido
-// ate a frase poder ser lida. O processador anda a 1 MHz e troca de
-// programa em 10 us; sem essa espera a proxima escrita apaga o texto.
+// ate a frase poder ser lida. A escrita de cada byte continua em 50 us
+// e o comando de limpar em 2 ms; isso e o que o HD44780 exige. A pausa
+// depois da frase pronta so segura o PC para a leitura.
 // O PC usa ocupado para esperar, no mesmo papel de carregando.
 // print pode ser um pulso: o pedido fica guardado.
 module LCD (
@@ -43,8 +44,8 @@ module LCD (
 	localparam [31:0] ESPERA_CMD   = 32'd2500;        // 50 us
 	localparam [31:0] ESPERA_LIMPA = 32'd100000;      // 2 ms, comando 0x01
 	localparam [31:0] ESPERA_LIGA  = 32'd2000000;     // 40 ms depois do reset
-	localparam [31:0] ESPERA_LEITURA = 32'd25000000;  // 500 ms com a frase pronta
-	localparam [31:0] ESPERA_MENU    = 32'd100000000; // 2 s na pergunta, antes do botao
+	localparam [31:0] ESPERA_LEITURA = 32'd5000000;    // 100 ms com a frase pronta
+	localparam [31:0] ESPERA_MENU    = 32'd20000000;   // 400 ms na pergunta, antes do botao
 
 	localparam [1:0] S_LIGA   = 2'd0;
 	localparam [1:0] S_ENVIA  = 2'd1;
@@ -76,8 +77,8 @@ module LCD (
 	// O processador nao pode pedir a primeira frase enquanto o visor liga.
 	initial ocupado = 1'b1;
 
-	// A pergunta fica 2 s. Nesse tempo o botao ainda nao vale.
-	// A BIOS (32..35) e o indice logico (50..59) continuam em 500 ms.
+	// A pergunta fica 400 ms. Nesse tempo o botao ainda nao vale.
+	// Nome, entrada, saida, BIOS (32..35) e indice logico ficam 100 ms.
 	wire segura_menu;
 	assign segura_menu = (msg == 6'd30) || ((msg >= 6'd36) && (msg <= 6'd49));
 
@@ -121,7 +122,7 @@ module LCD (
 				6'd27: texto = {"Saida           ", "Primo           "};
 				6'd28: texto = {"Saida           ", "Soma PA         "};
 				6'd29: texto = {"Saida           ", "Ordenacao       "};
-				6'd30: texto = {"Preempcao?      ", "1-Sim  2-Nao    "};
+				6'd30: texto = {"Preempcao?      ", "1-Sim  0-Nao    "};
 				6'd32: texto = {"Teste de partida", "digite 1023     "};
 				6'd33: texto = {"Valor minimo    ", "digite 0        "};
 				6'd34: texto = {"Teste falhou    ", "repita o valor  "};

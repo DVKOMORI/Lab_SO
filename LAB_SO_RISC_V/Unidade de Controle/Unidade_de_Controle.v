@@ -79,11 +79,12 @@ always @(*) begin
         6'b010110: begin Imediate_size = 2'b10; Jump = 1'b1; end 									  // J (salto direto)
 		  6'b100001: begin Imediate_size = 2'b01; RW = 1'b1; Jump = 1'b1; S_dado = 2'b10; end // JAL
 		  6'b100010: begin  RW = 1'b1; JALR = 1'b1; S_dado = 2'b10; end 			  //JALR																												  // JALR
+		  
 		  // [PREEMPCAO] PC fora do banco. RD em [11:6], RS em [17:12], resto zero.
-		  6'b100011: begin RW = 1'b1; S_dado = 2'b11; end // RPC rd: registrador <= pc_salvo
-		  6'b100100: begin Grava_pc = 1'b1; end          // WPC rs: pc_salvo <= RS
-		  6'b100101: begin RJC = 1'b1; end               // RJC: PC <= pc_salvo
-		  6'b100110: begin Grava_modo = 1'b1; end        // MODO rs: quantum_ligado <= RS[0]
+		  6'b100011: begin RW = 1'b1; S_dado = 2'b11; end // Read_PC rd: registrador <= pc_salvo
+		  6'b100100: begin Grava_pc = 1'b1; end           // Write_PC rs: pc_salvo <= RS
+		  6'b100101: begin RJC = 1'b1; end                // RJC: PC <= pc_salvo
+		  6'b100110: begin Grava_modo = 1'b1; end         // MODO rs: quantum_ligado <= RS[0]
         
 		  // --- Memória ---
         6'b011110: begin we=1'b1; S_banco = 2'b01; S_num = 1'b1; Imediate_size = 2'b11; end // SW (Store Byte/Palavra)       
@@ -95,9 +96,9 @@ always @(*) begin
 		  6'b111100: begin Print_LCD = 1'b1; S_banco = 2'b01; end
 		  
 		  // --- HD ---
-		  6'b111000: begin Sinal_HD = 1'b1; S_dado = 2'b10; end //HDload //ALTERADO PARA TENTAR IMPEDIR O SO DE RODAR
+		  6'b111000: begin Sinal_HD = 1'b1; S_dado = 2'b10; end //HDload
 		  
-		  default: HLT = 1; // Instrução inválida → trava processador
+		  default: HLT = 1; // trava processador
     endcase
 end
 

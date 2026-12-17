@@ -1,7 +1,7 @@
 # BIOS na faixa 600..822. O reset nasce no endereco 0 e a primeira
-# palavra salta para ca. O HDLOAD do programa 10 grava o SO em 0..599,
-# entao este codigo continua inteiro enquanto a copia acontece.
-# O J 2 entrega o processador na entrada do SO, depois das duas NOP.
+# palavra salta para ca. O HDLOAD do programa 10 grava o SO a partir
+# do endereco 1, entao este codigo continua inteiro enquanto a copia
+# acontece. O J 1 entrega o processador na primeira instrucao do SO.
 
 .org 600
 
@@ -29,4 +29,4 @@ hd:
     PRINT a0
     ADDI t0, zero, 10
     HDLOAD t0
-    J 2
+    J 1

@@ -3,6 +3,7 @@
    Parar reinicia a pilha e volta ao Menu.
    DefineModo liga ou desliga o quantum.
    A preempção entra em Continua. O fim do programa entra em Encerra.
+   A fila é escolha[0..naFila), na ordem digitada. O bloco executado é programa[escolha[i]].
    programa[i] é o bloco do HD nesse índice, ou 10 se o índice está vazio.
    caminho distingue o fim do programa (Encerra) da preempção (Continua).
    30 preempção, 36 boas-vindas, 37 menu, 38 edição,
@@ -10,16 +11,19 @@
    O gerador emite Menu, o lote e o escalonador em forma curta:
    a tradução direta deste C- não cabe nas 600 palavras da imagem. */
 
-int BCP[704];
+int BCP[640];
 int processoAtual;
 int ctxScratch;
 int terminou[10];
 int iniciado[10];
 int pcInterrompido;
 int programa[10];
+
 int escolha[10];
 int destino[10];
+
 int caminho;
+int naFila;
 
 int Contar(int marca) {
 	int i;
@@ -38,14 +42,14 @@ int LerQtd(int frase, int limite) {
 	int q;
 	q = 0;
 	while (q < 1) {
-		print(frase);
+		print(frase); // 39 ADD, 41 DEL, 42 REN ou 45 Quantos executar
 		q = input();
 		if (q < 1) {
-			print(47);
+			print(47); // Operacao invalida
 			q = 0;
 		} else {
 			if (q > limite) {
-				print(47);
+				print(47); // Operacao invalida
 				q = 0;
 			}
 		}
@@ -85,6 +89,7 @@ int ParOk(int n, int a, int b) {
 	return 1;
 }
 
+// Recusa caso esteja acima de 9, se já apareceu ou se é igual a 10 no cadastro
 int Aceita(int modo, int i, int k) {
 	int j;
 	int h;
@@ -122,28 +127,31 @@ int LerLote(int frase, int limite, int modo, int fixo) {
 	int k;
 	int ok;
 	int aceito;
+	
 	if (fixo == 1)
 		q = 1;
 	else
 		q = LerQtd(frase, limite);
+	
 	i = 0;
 	while (i < q) {
 		ok = 0;
 		while (ok == 0) {
 			if (fixo == 1)
-				print(frase);
+				print(frase); // Qual programa? um indice
 			else
-				print(40);
+				print(40); // Informe indice e tecle o botao
 			k = input();
 			aceito = Aceita(modo, i, k);
 			if (aceito == 1) {
 				escolha[i] = k;
 				ok = 1;
 			} else
-				print(47);
+				print(47); // Operacao invalida
 		}
 		i = i + 1;
 	}
+	// ADD
 	if (modo == 0) {
 		i = 0;
 		while (i < q) {
@@ -151,6 +159,7 @@ int LerLote(int frase, int limite, int modo, int fixo) {
 			i = i + 1;
 		}
 	} else {
+	// DEL	
 		if (modo == 1) {
 			i = 0;
 			while (i < q) {
@@ -171,15 +180,17 @@ void Renomear(int usados) {
 	int bom;
 	int tmp;
 	int trocou;
+
 	q = LerQtd(42, usados);
 	i = 0;
 	trocou = 0;
+	
 	while (i < q) {
 		ok = 0;
 		while (ok == 0) {
-			print(43);
+			print(43); // Indice atual  cadastrado
 			a = input();
-			print(44);
+			print(44); // Novo indice  0 a 9
 			b = input();
 			bom = ParOk(i, a, b);
 			if (bom == 1) {
@@ -187,7 +198,7 @@ void Renomear(int usados) {
 				destino[i] = b;
 				ok = 1;
 			} else
-				print(47);
+				print(47); // Operacao invalida
 		}
 		i = i + 1;
 	}
@@ -209,12 +220,12 @@ void Renomear(int usados) {
 		i = i + 1;
 	}
 	if (trocou == 1)
-		print(49);
+		print(49); // Indices trocados
 }
 
 void Despacha(int n) {
 	processoAtual = n;
-	print(n);
+	print(n); // 0..9, nome do programa na primeira linha
 	if (iniciado[n] == 0) {
 		iniciado[n] = 1;
 		Dispara(n);
@@ -222,24 +233,21 @@ void Despacha(int n) {
 		Retoma(n);
 }
 
-int Proximo(int atual) {
-	int n;
-	n = atual + 1;
-	if (n >= 10)
-		n = 0;
-	return n;
-}
-
+/* inicio é a posição na fila, não o número do programa. */
 void Escalonar(int inicio) {
 	int n;
 	int voltas;
+	int prog;
 
 	n = inicio;
 	voltas = 0;
-	while (voltas < 10) {
-		if (terminou[n] == 0)
-			Despacha(n);
-		n = Proximo(n);
+	while (voltas < naFila) {
+		prog = programa[escolha[n]];
+		if (terminou[prog] == 0)
+			Despacha(prog);
+		n = n + 1;
+		if (n >= naFila)
+			n = 0;
 		voltas = voltas + 1;
 	}
 	Parar();
@@ -247,9 +255,19 @@ void Escalonar(int inicio) {
 
 /* Entrada da preempção, com o banco já gravado no BCP. */
 void Continua(void) {
+	int i;
 	int n;
-	n = Proximo(processoAtual);
-	Escalonar(n);
+	i = 0;
+	while (i < naFila) {
+		if (programa[escolha[i]] == processoAtual) {
+			n = i + 1;
+			if (n >= naFila)
+				n = 0;
+			Escalonar(n);
+		}
+		i = i + 1;
+	}
+	Escalonar(0);
 }
 
 /* Entrada do JALR com que o programa volta ao sistema operacional. */
@@ -268,47 +286,44 @@ void Preparar(int q) {
 	}
 	n = 0;
 	while (n < q) {
-		terminou[programa[escolha[n]]] = 0;
+		F[programa[escolha[n]]] = 0;
 		n = n + 1;
 	}
+	naFila = q;
 }
 
-void Executar(void) {
+void Executar(void){
 	int op;
-	int k;
 	int n;
 	int q;
+
 	n = Contar(10);
 	if (n == 10) {
-		print(48);
+		print(48); // Nenhum programa cadastrado
 		return;
 	}
-	op = 0;
-	while (op == 0) {
-		print(30);
-		k = input();
-		if (k == 1)
-			op = 1;
-		else {
-			if (k == 2)
-				op = 2;
-			else {
-				if (k == 3)
-					op = 3;
-				else
-					print(47);
-			}
+
+	op = 3; 
+	while (op > 2){
+		print(30); 	// Preempcao?  1-Sim  0-Nao
+		op = input();
+		if(op > 2){
+			print(47); // Operacao invalida
 		}
 	}
-	if (op == 3)
-		return;
+
+	if(op == 2) return;
+	
+	 // Preempção
 	if (op == 1) {
-		q = LerLote(45, 10 - n, 2, 0);
+		q = LerLote(45, 10 - n, 2, 0); // Quantos executar e os indices
 		DefineModo(1);
 		Preparar(q);
 		Escalonar(0);
-	} else {
-		q = LerLote(46, 1, 2, 1);
+	}
+	// Sem Preempção 
+	else if(op == 0){ 
+		q = LerLote(46, 1, 2, 1); // Qual programa? um indice
 		DefineModo(0);
 		Preparar(q);
 		Escalonar(0);
@@ -320,25 +335,29 @@ void Editar(void) {
 	int n;
 	op = 4;
 	while (op > 3) {
-		print(38);
+		print(38); // 0-ADD 1-DEL 2-REN
 		op = input();
 		if (op > 3)
-			print(47);
+			print(47); // Operacao invalida
 	}
-	if (op == 3)
-		return;
+	if (op == 3) return;
+	
 	n = Contar(10);
+
+	// ADD
 	if (op == 0) {
 		if (n < 1)
-			print(47);
+			print(47); // Operacao invalida
 		else
-			LerLote(39, n, 0, 0);
+			LerLote(39, n, 0, 0); // Quantos ADD? e os indices
 	} else {
 		if (n == 10)
-			print(48);
+			print(48); // Nenhum programa cadastrado
 		else {
+			// DEL
 			if (op == 1)
-				LerLote(41, 10 - n, 1, 0);
+				LerLote(41, 10 - n, 1, 0); // Quantos DEL? e os indices
+			// REN
 			else
 				Renomear(10 - n);
 		}
@@ -348,7 +367,7 @@ void Editar(void) {
 void Menu(void) {
 	int op;
 	while (1) {
-		print(37);
+		print(37); // MENU PRINCIPAL 0-Editar 1-Exec
 		op = input();
 		if (op == 0)
 			Editar();
@@ -356,7 +375,7 @@ void Menu(void) {
 			if (op == 1)
 				Executar();
 			else
-				print(47);
+				print(47); // Operacao invalida
 		}
 	}
 }
@@ -368,6 +387,6 @@ void main(void) {
 		programa[n] = 10;
 		n = n + 1;
 	}
-	print(36);
+	print(36); // Bem-vindo ao SO RISC-DV!
 	Menu();
 }

@@ -42,7 +42,7 @@
 	 //Sinais do LCD
 	 wire ocupado_lcd;
 	 
-	 
+	
 	 //Debug do PC
 	 wire [31:0] program_counter;
 	 
@@ -79,7 +79,9 @@
 	 wire        preempta;
 	 wire        Sinal_quantum;
 	 wire        desvia_quantum;
-	 localparam [31:0] ENDERECO_TRATADOR = 32'd16;
+	 
+	 // ADDI gp, ADDI sp e J main ocupam 1, 2 e 3. A preempção cai no SW do tratador.
+	 localparam [31:0] ENDERECO_TRATADOR = 32'd4;
 	 reg [31:0]  pc_salvo;
 	 reg         quantum_ligado;
 	 
@@ -127,14 +129,16 @@
 	 MUX desvio_registrador(.A(jump_incondicional), .B(RS1), .S(JALR), .out(endereco));
 
 	 // [PREEMPCAO] O quantum só conta instrução de usuário, fora de espera e de carga.
-	 // quantum_ligado vem do menu: 0 deixa o programa correr até o fim.
-	 assign Sinal_quantum = quantum_ligado
-	     && (addr >= 32'd823) && (addr < 32'd1024)
-	     && !HLT && !freeze && !carregando && !ocupado_lcd && !Sinal_input;
+	 
+	 assign Sinal_quantum = quantum_ligado && (addr >= 32'd823) && (addr < 32'd1024)
+	 && !HLT && !freeze && !carregando && !ocupado_lcd && !Sinal_input;
+	 
 	 // O destino também precisa continuar no programa. O JALR de volta ao SO não é roubado.
+	 
 	 assign desvia_quantum = preempta && (endereco >= 32'd823) && (endereco < 32'd1024);
 
 	 // [PREEMPCAO] pc_salvo não é registrador do banco. WPC e o quantum escrevem na descida do clock.
+	 
 	 always @(negedge clock or posedge reset) begin
 	     if (reset)
 	         pc_salvo <= 32'b0;
@@ -239,7 +243,7 @@
 	 /* MUDANÇAS DE LAB-SO*/
 	 
 	 // HD
-	 Controle_HD controlador_HD(.clk(clock), .reset(reset), .Sinal_HD(Sinal_HD), //ALTERADO para não pular 
+	 Controle_HD controlador_HD(.clk(clock), .reset(reset), .Sinal_HD(Sinal_HD), 
 	 .numero_programa(RS1[3:0]), .carregando(carregando), .addr_HD(addr_HD), .addr_RAM(addr_RAM));
 	 
 	 HD hard_disk (.clk(clock), .addr(addr_HD), .instrucao(instrucao_HD));
@@ -247,8 +251,8 @@
 	 // LCD
 	 
 	 // n usa 6 bits: 0..9 estreia, 10..19 entrada, 20..29 saida, 30 menu, 32..35 BIOS.
-	 LCD lcd (.clk(CLK), .reset(reset), .print(Print_LCD), .n(RS2[5:0]), .ocupado(ocupado_lcd), .LCD_ON(LCD_ON), .LCD_BLON(LCD_BLON),
-    .LCD_RW(LCD_RW),.LCD_EN(LCD_EN), .LCD_RS(LCD_RS), .LCD_DATA(LCD_DATA));
+	 LCD lcd (.clk(CLK), .reset(reset), .print(Print_LCD), .n(RS2[5:0]), .ocupado(ocupado_lcd), 
+	 .LCD_ON(LCD_ON), .LCD_BLON(LCD_BLON),.LCD_RW(LCD_RW),.LCD_EN(LCD_EN), .LCD_RS(LCD_RS), .LCD_DATA(LCD_DATA));
 	 
     // Exposições top-level
     assign LEDR = Sinal_input;

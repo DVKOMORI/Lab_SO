@@ -6,6 +6,7 @@ module Controle_HD
     parameter [3:0] SO_PROGRAMA = 4'd10,
     parameter [ADDR_WIDTH-1:0] SO_SIZE = 12'd600
 )
+
 (
     input clk,
     input reset,
@@ -56,7 +57,8 @@ module Controle_HD
             contador <= {ADDR_WIDTH{1'b0}};
 
             if(numero_programa == SO_PROGRAMA) begin
-                addr_RAM <= {ADDR_WIDTH{1'b0}};
+                /* O endereco 0 permanece o salto fixo para a BIOS. */
+                addr_RAM <= 12'd1;
                 limite <= SO_SIZE;
             end
 
