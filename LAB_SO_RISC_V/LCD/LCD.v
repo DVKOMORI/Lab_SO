@@ -18,7 +18,7 @@
 // clk e o relogio de 50 MHz da placa. ocupado fica em 1 desde o pedido
 // ate a frase poder ser lida. A escrita de cada byte continua em 50 us
 // e o comando de limpar em 2 ms; isso e o que o HD44780 exige. A pausa
-// depois da frase pronta so segura o PC para a leitura.
+// depois da frase pronta segura o PC por 2 s, ou 3 s no menu, para a leitura.
 // O PC usa ocupado para esperar, no mesmo papel de carregando.
 // print pode ser um pulso: o pedido fica guardado.
 module LCD (
@@ -44,8 +44,8 @@ module LCD (
 	localparam [31:0] ESPERA_CMD   = 32'd2500;        // 50 us
 	localparam [31:0] ESPERA_LIMPA = 32'd100000;      // 2 ms, comando 0x01
 	localparam [31:0] ESPERA_LIGA  = 32'd2000000;     // 40 ms depois do reset
-	localparam [31:0] ESPERA_LEITURA = 32'd5000000;    // 100 ms com a frase pronta
-	localparam [31:0] ESPERA_MENU    = 32'd20000000;   // 400 ms na pergunta, antes do botao
+	localparam [31:0] ESPERA_LEITURA = 32'd100000000;  // 2 s com a frase pronta
+	localparam [31:0] ESPERA_MENU    = 32'd150000000;  // 3 s na pergunta, antes do botao
 
 	localparam [1:0] S_LIGA   = 2'd0;
 	localparam [1:0] S_ENVIA  = 2'd1;
@@ -77,8 +77,8 @@ module LCD (
 	// O processador nao pode pedir a primeira frase enquanto o visor liga.
 	initial ocupado = 1'b1;
 
-	// A pergunta fica 400 ms. Nesse tempo o botao ainda nao vale.
-	// Nome, entrada, saida, BIOS (32..35) e indice logico ficam 100 ms.
+	// A pergunta fica 3 s. Nesse tempo o botao ainda nao vale.
+	// Nome, entrada, saida, BIOS (32..35) e indice logico ficam 2 s.
 	wire segura_menu;
 	assign segura_menu = (msg == 6'd30) || ((msg >= 6'd36) && (msg <= 6'd49));
 
